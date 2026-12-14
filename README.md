@@ -3,7 +3,8 @@
 Oyun: BioShock Remastered (Steam'deki yeni adıyla BioShock: Legacy Edition).
 Kanal: YouTube'da **Tolga Akın** — https://www.youtube.com/@akintolga
 
-Burada şunlar durur: Türkçe altyazı paketi, kurulum anlatımı, isteğe bağlı kurulum yardımcısı ve uyumluluk tablosu.
+Burada şunlar durur: Türkçe altyazı paketi, geri bildirim modu, kurulum anlatımı, isteğe bağlı kurulum yardımcısı ve
+uyumluluk tablosu.
 Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı kanaldaki rehber videosunun altındadır.
 
 ## ⚠ Güvenlik: önce bunu oku
@@ -25,8 +26,9 @@ Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı 
 |---|---|---|---|
 | Türkçe altyazı | Bu depoda (hazırlanıyor) | Yalnız yazılar Türkçe, sesler İngilizce | Korece (한국어) |
 | Türkçe dublaj | Rehber videosunun altındaki bağlantı (hazırlanıyor) | Türkçe sesler + bütün yazılar Türkçe | Italiano |
+| Geri bildirim modu (isteğe bağlı) | Bu depoda, kaynak koduyla (hazırlanıyor) | Sorunlu repliği oyun içinden bildirme | Dublajla aynı |
 
-İkisi **birlikte kurulmaz**: birini kurmadan önce öbürünü kaldır.
+Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce öbürünü kaldır. Mod, dublaj paketinin üstüne kurulur.
 
 ## Kurulum (elle, önerilen — hiçbir şey çalıştırmadan)
 
