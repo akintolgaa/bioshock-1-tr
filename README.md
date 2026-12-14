@@ -36,10 +36,6 @@ Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce ö
 İçinde **`Build`** ve **`ContentBaked`** klasörleri **yan yana** duran klasör. Adı kurulumdan kuruluma değişebilir, bu iki
 klasör hep vardır. `ContentBaked`'ın ya da `Build`'in içine girme; bir üstündeki klasör oyunun klasörüdür.
 
-```
-BioShock Remastered\      <- oyunun klasörü (Steam'de bu ad; başka kurulumda farklı olabilir)
-   Build   ContentBaked   ShaderCache```
-
 - **Steam:** Kütüphane > BioShock: Legacy Sürümü > sağ tık > Yönet > Yerel dosyalara göz at. Steam doğrudan bu klasörü açar
   (örnek: `C:\Program Files (x86)\Steam\steamapps\common\BioShock Remastered`).
 - **Başka kurulumlar** (Epic, kopya vb.): oyunu nereye kurduysan orada, yine `Build` ile `ContentBaked`'ın durduğu klasör.
@@ -50,6 +46,12 @@ BioShock Remastered\      <- oyunun klasörü (Steam'de bu ad; başka kurulumda 
 1. Oyunun klasörünü aç: Steam > Kütüphane > **BioShock: Legacy** > sağ tık > Yönet > Yerel dosyalara göz at.
    (Kütüphanede adı "BioShock: Legacy Sürümü" ya da "BioShock: Legacy Edition"dır; "BioShock 2: Legacy" değil. İçinde `ContentBaked` ve `Build`
    klasörleri olan klasör açılır.)
+   ```
+   BioShock Remastered\      <- oyunun klasörü: burası açılır
+      Build\
+      ContentBaked\
+      ShaderCache\
+   ```
 
    ![Steam: oyuna sağ tık, Yönet, Yerel dosyalara göz at](resimler/steam_yerel_dosyalar.png)
 
