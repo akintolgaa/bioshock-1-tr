@@ -1,49 +1,63 @@
 @echo off
 chcp 65001 >nul
 setlocal
-title Türkçe Dublaj - Kaldırma (BioShock Remastered)
-set "BURASI=%~dp0"
-set "KOK=%~dp0.."
-set "YEDEK=%~dp0..\TurkceDublaj_yedek"
-echo Türkçe Dublaj - kaldırma (BioShock Remastered)
+title TR yamaları - Kaldırma (BioShock Remastered)
+rem ==========================================================================================================
+rem  TR YAMALARI - ORTAK KALDIRMA (BioShock Remastered). Düz yazıdır: Not Defteri ile açıp okuyabilirsin.
+rem  Kur.bat'ın kurduğu BÜTÜN TR paketlerini kaldırır: "TR_yedek" klasöründeki asıl dosyaları geri koyar, bizim
+rem  eklediğimiz dosyaları (mod) siler, sonra yedek klasörünü siler. Paket klasörlerine dokunmaz.
+rem  Yalnız bir paketi kaldırmak için Kaldir.bat değil: o paketin klasörünü sil, kalan paketin Kur.bat'ını çalıştır.
+rem ==========================================================================================================
+for %%I in ("%~dp0..") do set "KOK=%%~fI"
+set "YEDEK=%KOK%\TR_yedek"
+set "GECICI=%~dp0_yedek_listesi.tmp"
+echo TR yamaları - kaldırma (BioShock Remastered)
 echo.
 if not exist "%KOK%\ContentBaked\pc\" goto :yanlis_yer
 if not exist "%YEDEK%\" goto :yedek_yok
 tasklist /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | find /I "BioshockHD.exe" >nul
 if not errorlevel 1 goto :oyun_acik
 set "HATA=0"
-for /f "usebackq eol=# tokens=1-4 delims=|" %%A in ("%BURASI%liste.txt") do call :geri "%%A"
+dir /s /b /a-d "%YEDEK%" > "%GECICI%" 2>nul
+for /f "usebackq delims=" %%F in ("%GECICI%") do call :geri "%%F"
+del /f /q "%GECICI%" >nul 2>nul
 if "%HATA%"=="1" goto :yarim
 rd /s /q "%YEDEK%"
 echo.
-echo KALDIRILDI: asıl dosyalar geri kondu. Steam'den oyunun dilini eski haline alabilirsin.
+echo KALDIRILDI: oyunun asıl dosyaları geri kondu. Steam'den oyunun dilini eski hâline alabilirsin.
 goto :son
 
 :geri
-set "H=%KOK%\%~1"
-set "Y=%YEDEK%\%~1"
-if not exist "%Y%" exit /b 0
-copy /y /b "%Y%" "%H%" >nul
+rem yedekteki bir dosya: asıl dosyaysa geri koy, "biz ekledik" işaretiyse oyundaki dosyayı sil, kurulu kaydını atla
+set "TAM=%~1"
+call set "R=%%TAM:%YEDEK%\=%%"
+if /i "%R:~0,8%"=="_kurulu\" exit /b 0
+if /i "%R:~-11%"==".TR_eklendi" goto :g_ekli
+copy /y /b "%TAM%" "%KOK%\%R%" >nul
 if errorlevel 1 goto :g_hata
-echo   geri kondu: %~1
+exit /b 0
+:g_ekli
+set "R=%R:~0,-11%"
+if exist "%KOK%\%R%" del /f /q "%KOK%\%R%"
+if exist "%KOK%\%R%" goto :g_hata
 exit /b 0
 :g_hata
-echo   YAPILAMADI: %~1
+echo   YAPILAMADI: %R%
 set "HATA=1"
 exit /b 0
 
 :yanlis_yer
-echo Bu klasör oyunun ana klasöründe değil.
+echo Bu klasör oyunun klasöründe değil.
 goto :son_hata
 :yedek_yok
-echo Yedek klasörü yok (TurkceDublaj_yedek). Steam ^> BioShock: Legacy ^> Özellikler ^> Yüklü dosyalar ^> "dosya bütünlüğünü doğrula" asılları geri getirir.
+echo Yedek klasörü yok: Kur.bat ile kurulmuş paket yok. Elle kurduysan Steam ^> BioShock: Legacy Sürümü ^> Özellikler ^> Yüklü dosyalar ^> "dosya bütünlüğünü doğrula" asılları geri getirir.
 goto :son_hata
 :oyun_acik
 echo Oyun açık. Oyunu kapatıp yeniden çalıştır.
 goto :son_hata
 :yarim
 echo.
-echo Bazı dosyalar geri konamadı; yedek klasörü silinmedi. Steam: dosya bütünlüğünü doğrula.
+echo Bazı dosyalar geri konamadı; yedek klasörü silinmedi. Steam'de dosya bütünlüğünü doğrula.
 goto :son_hata
 :son_hata
 if not defined TD_SESSIZ pause
