@@ -26,9 +26,9 @@ yalnız bu sayfadadır.
 
 | Dosya | İçinde | Steam'de seçilecek dil |
 |---|---|---|
-| `BioShock_TR_Yalniz_Altyazi_0.1.0.zip` | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) |
-| `BioShock_TR_Dublaj_ve_Altyazi_0.1.0.zip` | Türkçe dublaj ve Türkçe altyazı (bütün yazılar Türkçe) | Italiano |
-| `BioShock_TR_Dublaj_Altyazi_Mod_0.1.0.zip` | Dublaj ve altyazı + geri bildirim modu | Italiano |
+| `BioShock_1_TR_Yalniz_Altyazi_0.1.0.zip` | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) |
+| `BioShock_1_TR_Dublaj_ve_Altyazi_0.1.0.zip` | Türkçe dublaj ve Türkçe altyazı (bütün yazılar Türkçe) | Italiano |
+| `BioShock_1_TR_Dublaj_Altyazi_Mod_0.1.0.zip` | Dublaj ve altyazı + geri bildirim modu | Italiano |
 
 Dublajda henüz seslendirilmemiş replikler İngilizce çalar. İngilizce dilin dosyalarına dokunulmaz. Dublajla altyazısız oynamak
 istersen oyunun ayarlarında **"Konuşma altyazıları"**nı kapat. Sonradan başka bir dosyayı
