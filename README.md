@@ -97,6 +97,8 @@ Hangi dosyayı indirdiysen yalnız onun klasörleri olur. Her klasörün içinde
 - Oyunun asıl dosyalarını `TR_yedek` klasörüne alır, sonra Türkçe dosyaları koyar.
 - Sonunda oyunun dilini söyler: Steam'de dil Steam'den okunur (değiştirmek gerekiyorsa nereden yapılacağını yazar). Steam dışı
   kurulumda oyun klasöründeki ayar dosyalarında `Language=` satırını bulur ve değiştirmeyi sorar; eski hâli yedeklenir.
+- **Epic kurulumu:** oyun dili Epic uygulamasının dilinden alır. `Kur.bat` oyunun ayar dosyasındaki dili de değiştirmeyi
+  sorar; oyun yine İngilizce açılırsa Epic uygulamasında Ayarlar > Dil > Italiano (dublaj) ya da 한국어 (altyazı) seç.
 
 ## Geri bildirim modu (isteğe bağlı, modlu dosyada)
 
