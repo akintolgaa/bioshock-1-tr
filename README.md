@@ -89,9 +89,14 @@ Hangi dosyayı indirdiysen yalnız onun klasörleri olur. Her klasörün içinde
 
 - `Kur.bat` **her klasörde aynı dosyadır.** Hangisini çalıştırırsan çalıştır, oyunun klasöründe bulduğu bütün TR klasörlerini
   kurar. Zaten kurulu olana dokunmaz; modu dublaj olmadan kurmaz.
-- Önce bütün dosyaları denetler: oyun sürümün uymuyorsa **hiçbir dosyayı değiştirmeden** durur ve nedenini söyler. Bir paket
-  eskiyse ya da başka bir oyun sürümü için yapılmışsa uyarır.
+- Önce bütün dosyaları denetler. Oyun sürümün uymuyorsa nedenini söyler ve **sorar**: "yine de kur" dersen oyunun o anki
+  dosyaları da yedeklenir, bozulma olursa `Kaldir.bat` hepsini geri koyar. Bir paket eskiyse ya da başka bir oyun sürümü için
+  yapılmışsa uyarır.
+- Seçilen dilin oyundaki kendi dosyalarına da bakar (ör. Korece haritalar). Bazı kopyalarda öbür diller silinmiş olur; o zaman
+  oyun İngilizce açılacağı için kurmadan durur ve söyler.
 - Oyunun asıl dosyalarını `TR_yedek` klasörüne alır, sonra Türkçe dosyaları koyar.
+- Sonunda oyunun dilini söyler: Steam'de dil Steam'den okunur (değiştirmek gerekiyorsa nereden yapılacağını yazar). Steam dışı
+  kurulumda oyun klasöründeki ayar dosyalarında `Language=` satırını bulur ve değiştirmeyi sorar; eski hâli yedeklenir.
 
 ## Geri bildirim modu (isteğe bağlı, modlu dosyada)
 
