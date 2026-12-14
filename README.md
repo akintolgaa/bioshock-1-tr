@@ -22,14 +22,14 @@ yalnız bu sayfadadır.
 
 ## Dosyalar — yalnız birini indir
 
-[Son yayın: 0.1.0 (deneme)](https://github.com/tolga636/bioshock-1-tr/releases/tag/v0.1.0) sayfasında üç dosya var.
+[Son yayın: 0.1.1 (deneme)](https://github.com/tolga636/bioshock-1-tr/releases/tag/v0.1.1) sayfasında üç dosya var.
 **Yalnız birini indir; her biri kendi içinde tamdır.**
 
 | Dosya | İçinde | Steam'de seçilecek dil |
 |---|---|---|
-| `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.0.zip` | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) |
-| `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.0.zip` | Türkçe dublaj ve Türkçe altyazı (bütün yazılar Türkçe) | Italiano |
-| `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.0.zip` | Dublaj ve altyazı + geri bildirim modu | Italiano |
+| `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.1.zip` | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) |
+| `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.1.zip` | Türkçe dublaj ve Türkçe altyazı (bütün yazılar Türkçe) | Italiano |
+| `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.1.zip` | Dublaj ve altyazı + geri bildirim modu | Italiano |
 
 Dublajda henüz seslendirilmemiş replikler İngilizce çalar. İngilizce dilin dosyalarına dokunulmaz. Dublajla altyazısız oynamak
 istersen oyunun ayarlarında **"Konuşma altyazıları"**nı kapat. Sonradan başka bir dosyayı
@@ -43,7 +43,7 @@ kendisi okur, uymuyorsa söyler.
 
 | Oyun sürümü | Steam yapı numarası | Uyumlu yayın |
 |---|---|---|
-| v1.0.29852 | 27327739 | 0.1.0 (deneme) |
+| v1.0.29852 | 27327739 | 0.1.1 (deneme) |
 
 Yalnız Steam sürümünde sınadık. Başka bir kurulumda denediysen sonucu bize yaz, tabloya işleyelim.
 
