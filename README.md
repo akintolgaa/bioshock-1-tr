@@ -25,7 +25,7 @@ Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı 
 
 | Paket | Nerede | İçinde | Oyunda seçilecek dil |
 |---|---|---|---|
-| Türkçe altyazı | Bu depoda (hazırlanıyor) | Yalnız yazılar Türkçe, sesler İngilizce | Korece (한국어) |
+| Türkçe altyazı | Bu deponun [Yayınlar](https://github.com/tolga636/bioshock-1-tr/releases) bölümünde | Yalnız yazılar Türkçe, sesler İngilizce | Korece (한국어) |
 | Türkçe dublaj | Rehber videosunun altındaki bağlantı (hazırlanıyor) | Türkçe sesler + bütün yazılar Türkçe | Italiano |
 | Geri bildirim modu (isteğe bağlı) | Bu depoda, kaynak koduyla (hazırlanıyor) | Sorunlu repliği oyun içinden bildirme | Dublajla aynı |
 
@@ -50,7 +50,12 @@ Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce ö
 
 ## İsteğe bağlı: kurulum yardımcısı (`kurulum/`)
 
-`Kur.bat` / `Kaldir.bat`: paketin `TurkceDublaj` klasörünü oyunun klasörüne koyup bu iki dosyayı **o klasörün içine** kopyala.
+İki dosya, paketle aynı yayında ayrı ayrı durur: `Kur.bat` ve `Kaldir.bat`. Bu depodaki `kurulum` klasöründekilerin
+aynısıdır; indirmeden önce burada okuyabilirsin. Zip'in içinde gelmezler.
+
+1. Zip'i aç; çıkan `TurkceDublaj` klasörünü oyunun klasörüne koy.
+2. `Kur.bat` ve `Kaldir.bat`'ı **o `TurkceDublaj` klasörünün içine** kopyala.
+3. Oyun kapalıyken `Kur.bat`'ı çalıştır, sonra oyunun dilini değiştir.
 
 - `Kur.bat` önce bütün dosyaları denetler; oyun sürümün pakete uymuyorsa **hiçbir dosyayı değiştirmeden** durur. Uyuyorsa asıl
   dosyaları `TurkceDublaj_yedek` klasörüne yedekler, sonra Türkçe dosyaları koyar.
