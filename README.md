@@ -33,10 +33,12 @@ Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce ö
 
 ## Kurulum (elle, önerilen — hiçbir şey çalıştırmadan)
 
-1. Oyunun klasörünü aç: Steam > Kütüphane > BioShock Remastered > sağ tık > Yönet > Yerel dosyalara göz at.
+1. Oyunun klasörünü aç: Steam > Kütüphane > **BioShock: Legacy** > sağ tık > Yönet > Yerel dosyalara göz at.
+   (Kütüphanede adı "BioShock: Legacy" diye başlar; "BioShock 2: Legacy" değil. İçinde `ContentBaked` ve `Build`
+   klasörleri olan klasör açılır.)
 2. Oyun kapalıyken paketteki `TurkceDublaj\dosyalar` klasörünün **içindeki** `ContentBaked` klasörünü oyunun klasörüne kopyala.
    Windows sorunca "Hedefteki dosyaları değiştir"i seç.
-3. Steam > BioShock Remastered > Özellikler > Dil: paketin `OKU.txt` dosyasında yazan dili seç.
+3. Steam > BioShock: Legacy > sağ tık > Özellikler > Dil: paketin `OKU.txt` dosyasında yazan dili seç.
 
 **Kaldırma:** Steam > Özellikler > Yüklü dosyalar > "Oyun dosyalarının bütünlüğünü doğrula". Sonra dili eski haline al.
 
@@ -51,7 +53,8 @@ Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce ö
 
 ## Oyun sürümü ve paket uyumluluğu
 
-**Oyunun adı:** Steam, 10 Aralık 2026 güncellemesiyle oyunun adını "BioShock: Legacy Edition" yaptı. Aynı oyun; klasörünün adı hâlâ `BioShock Remastered`. Bu sayfada iki ad da aynı oyunu anlatır.
+**Oyunun adı:** Steam, 10 Aralık 2026 güncellemesiyle oyunun adını "BioShock: Legacy Edition" yaptı; Türkçe Steam'de
+kütüphanede "BioShock: Legacy…" diye görünür. Aynı oyun; klasörünün adı hâlâ `BioShock Remastered`.
 
 **Oyun sürümünü nereden öğrenirim?** Steam'de Kütüphane'yi aç, oyuna sağ tıkla, **Özellikler**'e gir, **Güncellemeler**
 sekmesine bak. Sayfanın altında yapı numarası (Build ID) yazar. Aşağıdaki tabloda o numaranın satırına bak.
