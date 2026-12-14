@@ -82,7 +82,7 @@ Denediysen sonucu bize yaz, tabloya işleyelim.
 
 | Steam yapı numarası | Oyundaki sürüm (Game version) | Uyumlu ses paketi | Uyumlu altyazı paketi |
 |---|---|---|---|
-| 27327739 | v1.0.29852 (11 Aralık 2026 derlemesi) | henüz yayınlanmadı | henüz yayınlanmadı |
+| 27327739 | v1.0.29852 (11 Aralık 2026 derlemesi) | henüz yayınlanmadı | altyazi-0.0.1 (deneme) |
 
 ## Geri bildirim modu (isteğe bağlı)
 
