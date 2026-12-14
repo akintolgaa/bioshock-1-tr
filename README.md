@@ -70,7 +70,8 @@ adı "BioShock: Legacy Sürümü" diye görünür. Aynı oyun; klasörünün ad�
 **Oyun sürümünü nereden öğrenirim?** Steam'de Kütüphane'yi aç, oyuna sağ tıkla, **Özellikler**'e gir, **Güncellemeler**
 sekmesine bak. Sayfanın altında yapı numarası (Build ID) yazar. Aşağıdaki tabloda o numaranın satırına bak.
 
-Oyunun kendi numarası da var: oyun klasöründe `Build\Final\Version.ini` dosyasını Not Defteri ile aç, `ChangeNumber=` satırına bak.
+Oyunun kendi numarası da var: oyunda "Game version: v1.0.29852" gibi görünür. Son beş hane, oyun klasöründeki
+`Build\Final\Version.ini` dosyasındaki `ChangeNumber=` satırıyla aynıdır.
 
 Numarayı bulamazsan da sorun olmaz: paketin içindeki `liste.txt` her dosyanın beklenen boyunu yazar; oyunundaki dosyalar
 tutmuyorsa paket o sürüm için değildir. Kurulum yardımcısı bu denetimi kendisi yapar ve uymuyorsa hiçbir şeye dokunmadan durur.
@@ -79,9 +80,9 @@ tutmuyorsa paket o sürüm için değildir. Kurulum yardımcısı bu denetimi ke
 (`ContentBaked\pc\Maps` içindeki `_kor.bsm` dosyaları); kurulumunda bunlar yoksa önce oyunun Korece dil dosyalarını ekle.
 Denediysen sonucu bize yaz, tabloya işleyelim.
 
-| Steam yapı numarası | Version.ini ChangeNumber | Uyumlu ses paketi | Uyumlu altyazı paketi |
+| Steam yapı numarası | Oyundaki sürüm (Game version) | Uyumlu ses paketi | Uyumlu altyazı paketi |
 |---|---|---|---|
-| 27327739 | 29852 (11 Aralık 2026 derlemesi) | henüz yayınlanmadı | henüz yayınlanmadı |
+| 27327739 | v1.0.29852 (11 Aralık 2026 derlemesi) | henüz yayınlanmadı | henüz yayınlanmadı |
 
 ## Geri bildirim modu (isteğe bağlı)
 
