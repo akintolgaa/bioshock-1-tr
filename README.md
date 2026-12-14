@@ -3,25 +3,28 @@
 Oyun: BioShock Remastered (Steam'deki yeni adıyla BioShock: Legacy Edition).
 Kanal: YouTube'da **Tolga Akın** — https://www.youtube.com/@akintolga
 
-Bu depo **yalnız yardımcı araçları** barındırır. Dil paketlerinin kendisi (Türkçe ses paketi, Türkçe altyazı paketi) burada
-**yoktur**; onları yalnız kanaldaki rehber videosunun altındaki bağlantıdan indir.
+Burada şunlar durur: Türkçe altyazı paketi, kurulum anlatımı, isteğe bağlı kurulum yardımcısı ve uyumluluk tablosu.
+Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı kanaldaki rehber videosunun altındadır.
 
 ## ⚠ Güvenlik: önce bunu oku
 
+- **Kurulum elle kopyalamayla yapılır; hiçbir şey çalıştırmak zorunda değilsin.** Aşağıda adım adım anlatılıyor.
+- İsteyen için bir kurulum yardımcısı da var (`kurulum` klasörü). Kullanmak zorunlu değil. Düz yazıdır: çalıştırmadan önce
+  Not Defteri ile açıp ne yaptığını okuyabilirsin.
+- **Başka yerden indirdiğin dosyaya tıklama.** "Ben paketledim, hazır kurulum, indirip çalıştırın" diye dağıtılan dosyalar
+  bizim değildir; içinde ne olduğunu bilemezsin.
 - Resmî adres yalnız burasıdır: `github.com/tolga636/bioshock-1-tr`. Bu bağlantı kanaldaki videoların açıklamasında da
   yazar; ikisi birbirini göstermiyorsa yanlış yerdesin.
-- **Bizim dil paketlerimizde hiçbir zaman çalıştırılan dosya olmaz** (.exe, .bat, .cmd, .ps1, .dll …). Paketin içinde yalnız
-  oyunun kendi veri dosyaları vardır. İçinde böyle bir dosya olan paket **bizim değildir**.
-- "Ben paketledim, hazır kurulum, direkt indirip çalıştırın" diye başka yerlerde dağıtılan dosyalara güvenme.
-- Bu depodaki araçları **başka yerlerden indirme**. Yalnız buradan, paketinle ve oyun sürümünle **uyumlu sürümü** indir.
-- Araçlar düz yazıdır ya da kaynak koduyla gelir: çalıştırmadan önce okuyabilir, istersen kendin derleyebilirsin.
+- Paket zip'lerinin içinde yalnız oyunun veri dosyaları, `OKU.txt` ve dosya listesi bulunur. Kurulum yardımcısı zip'in içinde
+  gelmez, ayrı durur. Zip'in içinden .exe ya da .bat çıkıyorsa o paket bizim değildir.
+- Oyun sürümünle **uyumlu paketi** indir (aşağıdaki tablo).
 
-## Paketler (yalnız rehber videosunun altında)
+## Paketler
 
-| Paket | İçinde | Oyunda seçilecek dil |
-|---|---|---|
-| Ses paketi (`TurkceDublaj_bs1_<sürüm>_steam.zip`) | Türkçe sesler + bütün yazılar Türkçe | Italiano |
-| Altyazı paketi (`TurkceAltyazi_bs1_<sürüm>_steam.zip`) | Yalnız yazılar Türkçe, sesler İngilizce | Korece (한국어) |
+| Paket | Nerede | İçinde | Oyunda seçilecek dil |
+|---|---|---|---|
+| Türkçe altyazı | Bu depoda (hazırlanıyor) | Yalnız yazılar Türkçe, sesler İngilizce | Korece (한국어) |
+| Türkçe dublaj | Rehber videosunun altındaki bağlantı (hazırlanıyor) | Türkçe sesler + bütün yazılar Türkçe | Italiano |
 
 İkisi **birlikte kurulmaz**: birini kurmadan önce öbürünü kaldır.
 
@@ -70,5 +73,4 @@ Kaynak kodu ve derleme talimatı bu depoya eklenecek (hazırlanıyor).
 
 ## Lisans
 
-Bu depodaki araçlar MIT lisanslıdır (`LICENSE`). Oyunun kendisi ve asıl dosyaları kendi sahiplerine aittir; bu depo oyun
-dosyası içermez.
+Bu depodaki araçlar MIT lisanslıdır (`LICENSE`). Oyunun kendisi ve asıl dosyaları kendi sahiplerine aittir.
