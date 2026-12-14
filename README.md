@@ -9,7 +9,7 @@ Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı 
 
 ## ⚠ Güvenlik: önce bunu oku
 
-- **Kurulum elle kopyalamayla yapılır; hiçbir şey çalıştırmak zorunda değilsin.** Aşağıda adım adım anlatılıyor.
+- **Kurulum elle kopyalamayla yapılabilir; hiçbir şey çalıştırmak zorunda değilsin.** Aşağıda adım adım anlatılıyor.
 - İsteyen için bir kurulum yardımcısı da var (`kurulum` klasörü). Kullanmak zorunlu değil. Düz yazıdır: çalıştırmadan önce
   Not Defteri ile açıp ne yaptığını okuyabilirsin.
 - **Başka yerden indirdiğin dosyaya tıklama.** "Ben paketledim, hazır kurulum, indirip çalıştırın" diye dağıtılan dosyalar
