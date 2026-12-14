@@ -36,6 +36,9 @@ Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce ö
 1. Oyunun klasörünü aç: Steam > Kütüphane > **BioShock: Legacy** > sağ tık > Yönet > Yerel dosyalara göz at.
    (Kütüphanede adı "BioShock: Legacy Sürümü" ya da "BioShock: Legacy Edition"dır; "BioShock 2: Legacy" değil. İçinde `ContentBaked` ve `Build`
    klasörleri olan klasör açılır.)
+
+   ![Steam: oyuna sağ tık, Yönet, Yerel dosyalara göz at](resimler/steam_yerel_dosyalar.png)
+
 2. Oyun kapalıyken paketteki `TurkceDublaj\dosyalar` klasörünün **içindeki** `ContentBaked` klasörünü oyunun klasörüne kopyala.
    Windows sorunca "Hedefteki dosyaları değiştir"i seç.
 3. Steam > BioShock: Legacy > sağ tık > Özellikler > Dil: kurduğun pakete göre dili seç.
