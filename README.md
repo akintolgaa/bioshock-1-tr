@@ -68,7 +68,19 @@ BioShock Remastered\      <- oyunun klasörü (Steam'de bu ad; başka kurulumda 
 aynısıdır; indirmeden önce burada okuyabilirsin. Zip'in içinde gelmezler.
 
 1. Zip'i aç; çıkan `TurkceDublaj` klasörünü oyunun klasörüne, yani `Build` ve `ContentBaked`'ın yanına koy.
-2. `Kur.bat` ve `Kaldir.bat`'ı **o `TurkceDublaj` klasörünün içine** kopyala.
+2. `Kur.bat` ve `Kaldir.bat`'ı **o `TurkceDublaj` klasörünün içine**, `OKU.txt`'nin yanına kopyala:
+   ```
+   BioShock Remastered\
+      Build\
+      ContentBaked\
+      TurkceDublaj\
+         dosyalar\
+         Kaldir.bat     <- buraya
+         Kur.bat        <- buraya
+         liste.txt
+         OKU.txt
+         paket.json
+   ```
 3. Oyun kapalıyken `Kur.bat`'ı çalıştır, sonra oyunun dilini değiştir.
 
 - `Kur.bat` önce bütün dosyaları denetler; oyun sürümün pakete uymuyorsa **hiçbir dosyayı değiştirmeden** durur. Uyuyorsa asıl
