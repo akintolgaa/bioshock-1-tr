@@ -1,0 +1,2 @@
+# .bat dosyalari bayt bayt korunur (CRLF + BOMsuz UTF-8 sart)
+*.bat -text
