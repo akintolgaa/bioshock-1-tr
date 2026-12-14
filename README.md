@@ -5,39 +5,46 @@
 
 **Kanal:** YouTube'da **Tolga Akın** — https://www.youtube.com/@akintolga
 
-Bu sayfada: Türkçe altyazı paketi, Türkçe dublaj paketinin bağlantısı, kurulum anlatımı ve oyun sürümüne göre uyumluluk
-tablosu. Bütün paketlerin bağlantıları yalnız bu sayfadadır.
+Bu sayfada: Türkçe yama dosyaları, kurulum anlatımı ve oyun sürümüne göre uyumluluk tablosu. Bütün dosyaların bağlantıları
+yalnız bu sayfadadır.
 
 ## Güvenlik
 
-- **Kurulum elle, dosya kopyalayarak yapılır; hiçbir şey çalıştırmak zorunda değilsin.** Aşağıda adım adım anlatılıyor.
-- Paketlerde oyunun veri dosyaları, üç bilgi dosyası (`OKU.txt`, `liste.txt`, `paket.json`) ve isteğe bağlı iki kurulum
+- **Kurulum istenirse elle, dosya kopyalayarak yapılabilir; hiçbir şey çalıştırmak zorunda değilsin.** Aşağıda adım adım
+  anlatılıyor. İsteyen kurulum yardımcısını (`Kur.bat`) kullanır.
+- Dosyalarda oyunun veri dosyaları, bilgi dosyaları (`OKU.txt`, `liste.txt`, `paket.json`) ve isteğe bağlı iki kurulum
   dosyası (`Kur.bat`, `Kaldir.bat`) bulunur. İkisi de düz yazıdır: çalıştırmadan önce Not Defteri ile açıp ne yaptığını
   okuyabilirsin.
-- Zip'ten **.exe ya da başka bir program** çıkıyorsa o paket bizim değildir.
+- Program içeren tek dosya geri bildirim modlu olandır: içinde modun `DINPUT8.dll`'i var (aşağıda anlatılıyor). Zip'ten başka
+  bir **.exe ya da .dll** çıkıyorsa o dosya bizim değildir.
 - **Başka yerden indirdiğin dosyaya tıklama.** "Ben paketledim, hazır kurulum" diye dağıtılan dosyalar bizim değildir.
 
-## Paketler
+## Dosyalar — yalnız birini indir
 
-| Paket | Nerede | İçinde | Steam'de seçilecek dil | Klasör |
-|---|---|---|---|---|
-| Türkçe altyazı | [altyazi-0.0.3](https://github.com/tolga636/bioshock-1-tr/releases/tag/altyazi-0.0.3) (deneme) | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) | `TR_Altyazi` |
-| Türkçe dublaj | [dublaj-0.0.4](https://github.com/tolga636/bioshock-1-tr/releases/tag/dublaj-0.0.4) (deneme) | Türkçe sesler, bütün yazılar Türkçe | Italiano | `TR_Dublaj` |
+[Son yayın: 0.1.0 (deneme)](https://github.com/tolga636/bioshock-1-tr/releases/tag/v0.1.0) sayfasında üç dosya var.
+**Yalnız birini indir; her biri kendi içinde tamdır.**
 
-**İkisi birlikte kurulabilir, birbirini bozmaz:** Korece seçince Türkçe altyazı ile İngilizce ses, Italiano seçince Türkçe
-dublaj gelir. İngilizce dilin dosyalarına dokunulmaz. Dublaj paketinde henüz seslendirilmemiş replikler İngilizce çalar.
+| Dosya | İçinde | Steam'de seçilecek dil |
+|---|---|---|
+| `BioShock_TR_Yalniz_Altyazi_0.1.0.zip` | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) |
+| `BioShock_TR_Dublaj_ve_Altyazi_0.1.0.zip` | Türkçe dublaj ve Türkçe altyazı (bütün yazılar Türkçe) | Italiano |
+| `BioShock_TR_Dublaj_Altyazi_Mod_0.1.0.zip` | Dublaj ve altyazı + geri bildirim modu | Italiano |
+
+Dublajda henüz seslendirilmemiş replikler İngilizce çalar. İngilizce dilin dosyalarına dokunulmaz. Dublajla altyazısız oynamak
+istersen oyunun ayarlarında **"Konuşma altyazıları"**nı kapat. Sonradan başka bir dosyayı
+kurmak istersen öncekini kaldırmana gerek yok; birbirini bozmaz.
 
 ## Önce: oyun sürümün uyuyor mu?
 
-Paketler oyunun belirli bir sürümü için yapılır. Oyunun sürümü oyunda **"Game version"** diye görünür (ör. `v1.0.29852`).
-Son beş hane oyunun klasöründeki `Build\Final\Version.ini` dosyasının `ChangeNumber=` satırında da yazar. Kurulum yardımcısı
-sürümü kendisi okur, uymuyorsa söyler.
+Yama oyunun belirli bir sürümü için yapılır. Oyunun sürümü oyunda **"Game version"** diye görünür (ör. `v1.0.29852`). Son beş
+hane oyunun klasöründeki `Build\Final\Version.ini` dosyasının `ChangeNumber=` satırında da yazar. Kurulum yardımcısı sürümü
+kendisi okur, uymuyorsa söyler.
 
-| Oyun sürümü | Steam yapı numarası | Türkçe altyazı | Türkçe dublaj |
-|---|---|---|---|
-| v1.0.29852 | 27327739 | altyazi-0.0.3 (deneme) | dublaj-0.0.4 (deneme) |
+| Oyun sürümü | Steam yapı numarası | Uyumlu yayın |
+|---|---|---|
+| v1.0.29852 | 27327739 | 0.1.0 (deneme) |
 
-Paketleri yalnız Steam sürümünde sınadık. Başka bir kurulumda denediysen sonucu bize yaz, tabloya işleyelim.
+Yalnız Steam sürümünde sınadık. Başka bir kurulumda denediysen sonucu bize yaz, tabloya işleyelim.
 
 ## Kurulum (elle, önerilen)
 
@@ -53,46 +60,73 @@ Paketleri yalnız Steam sürümünde sınadık. Başka bir kurulumda denediysen 
 
    ![Steam: oyuna sağ tık, Yönet, Yerel dosyalara göz at](resimler/steam_yerel_dosyalar.png)
 
-2. **Dosyaları kopyala:** oyun kapalıyken zip'i aç. Altyazı paketinde `TR_Altyazi\dosyalar` klasörünün **içindeki**
-   `ContentBaked` klasörünü oyunun klasörüne kopyala (dublaj paketinde `TR_Dublaj\dosyalar`). Windows sorunca
-   "Hedefteki dosyaları değiştir"i seç.
+2. **Dosyaları kopyala:** oyun kapalıyken zip'i aç. İçindeki `TR_Altyazi` ya da `TR_Dublaj` klasörünü aç, onun içindeki
+   `dosyalar` klasöründe duran `ContentBaked` klasörünü oyunun klasörüne kopyala. Windows sorunca "Hedefteki dosyaları
+   değiştir"i seç. (Modlu dosyada ayrıca modun adımı var, aşağıda.)
 
-3. **Dili seç:** Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Dil. Türkçe altyazı için **한국어 (Korece)**,
-   Türkçe dublaj için **Italiano**.
+3. **Dili seç:** Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Dil. Yalnız altyazı için **한국어 (Korece)**,
+   Türkçe dublaj ve Türkçe altyazı için **Italiano**.
 
-   ![Steam dil seçimi: Korece = Türkçe altyazı, Italiano = Türkçe dublaj](resimler/steam_dil_secimi.png)
+   ![Steam dil seçimi: Korece = Türkçe altyazı, Italiano = Türkçe dublaj ve Türkçe altyazı](resimler/steam_dil_secimi.png)
 
 ## İsteğe bağlı: kurulum yardımcısı
 
-Zip'ten çıkan paket klasörünü (`TR_Altyazi` ya da `TR_Dublaj`) olduğu gibi oyunun klasörüne, `Build` ve `ContentBaked`ın
-yanına koy. Oyun kapalıyken klasörün içindeki `Kur.bat`'ı çalıştır, sonra 3. adımdaki gibi dili seç.
+Zip'ten çıkan klasörleri (`TR_Altyazi`, `TR_Dublaj`, `TR_Mod` — hangisi varsa) olduğu gibi oyunun klasörüne, `Build` ve
+`ContentBaked`ın yanına koy. Oyun kapalıyken herhangi birinin içindeki `Kur.bat`'ı çalıştır, sonra 3. adımdaki gibi dili seç.
 
 ```
 BioShock Remastered\
    Build\
    ContentBaked\
-   TR_Altyazi\      <- altyazı paketi (içinde Kur.bat, Kaldir.bat)
-   TR_Dublaj\       <- dublaj paketi (varsa)
+   TR_Altyazi\      <- "Yalniz_Altyazi" dosyasından
+   TR_Dublaj\       <- "Dublaj_ve_Altyazi" ve "Dublaj_Altyazi_Mod" dosyalarından
+   TR_Mod\          <- yalnız "Dublaj_Altyazi_Mod" dosyasından
    TR_yedek\        <- Kur.bat açar: oyunun asıl dosyaları, silme
 ```
 
-- `Kur.bat` **bütün paketlerde aynı dosyadır.** Hangisini çalıştırırsan çalıştır, oyunun klasöründe bulduğu bütün TR
-  paketlerini kurar. Zaten kurulu olana dokunmaz.
-- Önce bütün dosyaları denetler: oyun sürümün pakete uymuyorsa **hiçbir dosyayı değiştirmeden** durur ve nedenini söyler.
-  Paketlerden biri eskiyse ya da başka bir oyun sürümü için yapılmışsa uyarır.
+Hangi dosyayı indirdiysen yalnız onun klasörleri olur. Her klasörün içinde aynı `Kur.bat` ve `Kaldir.bat` vardır.
+
+- `Kur.bat` **her klasörde aynı dosyadır.** Hangisini çalıştırırsan çalıştır, oyunun klasöründe bulduğu bütün TR klasörlerini
+  kurar. Zaten kurulu olana dokunmaz; modu dublaj olmadan kurmaz.
+- Önce bütün dosyaları denetler: oyun sürümün uymuyorsa **hiçbir dosyayı değiştirmeden** durur ve nedenini söyler. Bir paket
+  eskiyse ya da başka bir oyun sürümü için yapılmışsa uyarır.
 - Oyunun asıl dosyalarını `TR_yedek` klasörüne alır, sonra Türkçe dosyaları koyar.
+
+## Geri bildirim modu (isteğe bağlı, modlu dosyada)
+
+Oyun içinden sorunlu repliği işaretleyip bize bildirmeni sağlar. Oynamak için gerekmez; yardım etmek isteyen kurar. Dublajla
+çalışır.
+
+- Oyun akarken **Tab**: o an çalan (ya da az önce biten) repliği "sorunlu" işaretler; 3 saniye içinde yeniden basarsan geri alır.
+- **Esc** menüsü açıkken sağda son dinlediğin replikler görünür; Tab ile fareyi listeye alıp not yazabilir, "Gönder"e basabilirsin.
+- Gönderilen: hangi replik, hangi sürüm, işaretin ya da "iyi", notun ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
+  bilgisi okunmaz, gönderilmez.
+
+**Elle kurulum:** dublajı kurduktan sonra (yukarıdaki 2. adım, `TR_Dublaj`), `TR_Mod\dosyalar` klasörünün içindeki `Build`
+klasörünü de oyunun klasörüne kopyala. Oyunun `Build\Final` klasörüne üç şey eklenir:
+
+```
+BioShock Remastered\
+   Build\
+      Final\
+         DINPUT8.dll                     <- mod
+         TurkceDublaj_GeriBildirim.ini   <- modun ayarı
+         TurkceDublaj_GeriBildirim\      <- modun verisi
+```
+
+Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma; kurulum yardımcısı da ona dokunmaz.
+
+`DINPUT8.dll` bir programdır: oyunun ses ve çizim çağrılarını izler, listeyi ekrana çizer, işaretlerini gönderir. Kaynak kodu ve
+derleme talimatı bu depoya eklenecek.
 
 ## Kaldırma
 
 - **Her zaman çalışan yol:** Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü Dosyalar > "Oyun dosyalarının
   bütünlüğünü doğrula". Steam asıl dosyaları kendisi geri getirir. Sonra dili eski hâline al.
-- `Kur.bat` ile kurduysan paket klasöründeki `Kaldir.bat` bütün TR paketlerini kaldırır.
-- Yalnız bir paketi kaldırmak için o paketin klasörünü sil, kalan paketin `Kur.bat`'ını çalıştır.
-
-## Geri bildirim modu (hazırlanıyor)
-
-Oyun içinden sorunlu repliği tek tuşla işaretleyip bize bildirmeni sağlayacak isteğe bağlı bir mod. Dublaj paketiyle çalışır;
-oynamak için gerekmez. Kaynak kodu ve derleme talimatı bu depoya eklenecek.
+- **Modu kurduysan:** Steam doğrulaması eklenen dosyaları silmez. `Build\Final\DINPUT8.dll` ve
+  `Build\Final\TurkceDublaj_GeriBildirim.ini` dosyalarını sil.
+- `Kur.bat` ile kurduysan `Kaldir.bat` bütün TR paketlerini (mod dahil) kaldırır. Yalnız birini kaldırmak için o klasörü sil,
+  kalanın `Kur.bat`'ını çalıştır.
 
 ## Lisans
 
