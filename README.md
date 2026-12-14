@@ -16,8 +16,9 @@ Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı 
   bizim değildir; içinde ne olduğunu bilemezsin.
 - Resmî adres yalnız burasıdır: `github.com/tolga636/bioshock-1-tr`. Bu bağlantı kanaldaki videoların açıklamasında da
   yazar; ikisi birbirini göstermiyorsa yanlış yerdesin.
-- Paket zip'lerinin içinde yalnız oyunun veri dosyaları, `OKU.txt` ve dosya listesi bulunur. Kurulum yardımcısı zip'in içinde
-  gelmez, ayrı durur. Zip'in içinden .exe ya da .bat çıkıyorsa o paket bizim değildir.
+- Paket zip'lerinin içinde yalnız oyunun veri dosyaları ile üç bilgi dosyası bulunur: `OKU.txt` (anlatım), `liste.txt`
+  (dosya listesi) ve `paket.json` (paketin künyesi). Üçü de düz yazıdır. Kurulum yardımcısı zip'in içinde gelmez, ayrı
+  durur. Zip'in içinden .exe ya da .bat çıkıyorsa o paket bizim değildir.
 - Oyun sürümünle **uyumlu paketi** indir (aşağıdaki tablo).
 
 ## Paketler
