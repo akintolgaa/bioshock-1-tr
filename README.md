@@ -12,8 +12,8 @@ tablosu. Bütün paketlerin bağlantıları yalnız bu sayfadadır.
 
 - **Kurulum elle, dosya kopyalayarak yapılır; hiçbir şey çalıştırmak zorunda değilsin.** Aşağıda adım adım anlatılıyor.
 - Paketlerde oyunun veri dosyaları, üç bilgi dosyası (`OKU.txt`, `liste.txt`, `paket.json`) ve isteğe bağlı iki kurulum
-  dosyası (`Kur.bat`, `Kaldir.bat`) bulunur. İkisi de düz yazıdır: Not Defteri ile açıp ne yaptığını okuyabilirsin. Bu
-  depodaki [`kurulum`](kurulum) klasöründekilerle aynı dosyalardır.
+  dosyası (`Kur.bat`, `Kaldir.bat`) bulunur. İkisi de düz yazıdır: çalıştırmadan önce Not Defteri ile açıp ne yaptığını
+  okuyabilirsin.
 - Zip'ten **.exe ya da başka bir program** çıkıyorsa o paket bizim değildir.
 - **Başka yerden indirdiğin dosyaya tıklama.** "Ben paketledim, hazır kurulum" diye dağıtılan dosyalar bizim değildir.
 
@@ -21,11 +21,11 @@ tablosu. Bütün paketlerin bağlantıları yalnız bu sayfadadır.
 
 | Paket | Nerede | İçinde | Steam'de seçilecek dil | Klasör |
 |---|---|---|---|---|
-| Türkçe altyazı | Bu deponun [Yayınlar](https://github.com/tolga636/bioshock-1-tr/releases) bölümü | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) | `TR_Altyazi` |
-| Türkçe dublaj | Bağlantısı bu sayfaya eklenecek (hazırlanıyor) | Türkçe sesler, bütün yazılar Türkçe | Italiano | `TR_Dublaj` |
+| Türkçe altyazı | [altyazi-0.0.3](https://github.com/tolga636/bioshock-1-tr/releases/tag/altyazi-0.0.3) (deneme) | Yazılar Türkçe, sesler İngilizce | 한국어 (Korece) | `TR_Altyazi` |
+| Türkçe dublaj | [dublaj-0.0.4](https://github.com/tolga636/bioshock-1-tr/releases/tag/dublaj-0.0.4) (deneme) | Türkçe sesler, bütün yazılar Türkçe | Italiano | `TR_Dublaj` |
 
 **İkisi birlikte kurulabilir, birbirini bozmaz:** Korece seçince Türkçe altyazı ile İngilizce ses, Italiano seçince Türkçe
-dublaj gelir. İngilizce dilin dosyalarına dokunulmaz.
+dublaj gelir. İngilizce dilin dosyalarına dokunulmaz. Dublaj paketinde henüz seslendirilmemiş replikler İngilizce çalar.
 
 ## Önce: oyun sürümün uyuyor mu?
 
@@ -35,7 +35,7 @@ sürümü kendisi okur, uymuyorsa söyler.
 
 | Oyun sürümü | Steam yapı numarası | Türkçe altyazı | Türkçe dublaj |
 |---|---|---|---|
-| v1.0.29852 | 27327739 | altyazi-0.0.3 (deneme) | henüz yayınlanmadı |
+| v1.0.29852 | 27327739 | altyazi-0.0.3 (deneme) | dublaj-0.0.4 (deneme) |
 
 Paketleri yalnız Steam sürümünde sınadık. Başka bir kurulumda denediysen sonucu bize yaz, tabloya işleyelim.
 
