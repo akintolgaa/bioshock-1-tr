@@ -36,7 +36,7 @@ exit /b 0
 echo Bu klasör oyunun ana klasöründe değil.
 goto :son_hata
 :yedek_yok
-echo Yedek klasörü yok (TurkceDublaj_yedek). Steam ^> BioShock Remastered ^> Özellikler ^> Yüklü dosyalar ^> "dosya bütünlüğünü doğrula" asılları geri getirir.
+echo Yedek klasörü yok (TurkceDublaj_yedek). Steam ^> BioShock: Legacy ^> Özellikler ^> Yüklü dosyalar ^> "dosya bütünlüğünü doğrula" asılları geri getirir.
 goto :son_hata
 :oyun_acik
 echo Oyun açık. Oyunu kapatıp yeniden çalıştır.

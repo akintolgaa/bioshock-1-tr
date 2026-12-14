@@ -22,7 +22,7 @@ if "%HATA%"=="1" goto :yarim
 echo.
 echo KURULDU.
 echo Şimdi oyunun dilini değiştir:
-echo   Steam ^> Kütüphane ^> BioShock Remastered ^> Özellikler ^> Dil ^> paketin OKU.txt dosyasında yazan dil
+echo   Steam ^> Kütüphane ^> BioShock: Legacy ^> Özellikler ^> Dil ^> paketin OKU.txt dosyasında yazan dil
 echo Asıl dosyaların yedeği "TurkceDublaj_yedek" klasöründe; silme. Kaldırmak için Kaldir.bat.
 goto :son
 
