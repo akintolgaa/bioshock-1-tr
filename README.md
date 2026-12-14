@@ -1,7 +1,7 @@
 # BioShock — Türkçe altyazı, Türkçe dublaj ve geri bildirim modu
 
 Oyun: BioShock Remastered (Steam'deki yeni adıyla BioShock: Legacy Edition).
-Kanal: YouTube'da **Tolga Akın** (bağlantı eklenecek).
+Kanal: YouTube'da **Tolga Akın** — https://www.youtube.com/@akintolga
 
 Bu depo **yalnız yardımcı araçları** barındırır. Dil paketlerinin kendisi (Türkçe ses paketi, Türkçe altyazı paketi) burada
 **yoktur**; onları yalnız kanaldaki rehber videosunun altındaki bağlantıdan indir.
