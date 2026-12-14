@@ -31,6 +31,20 @@ Türkçe dublaj (ses) paketi büyük olduğu için burada durmaz; bağlantısı 
 
 Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce öbürünü kaldır. Mod, dublaj paketinin üstüne kurulur.
 
+### Oyunun klasörü hangisi?
+
+İçinde **`Build`** ve **`ContentBaked`** klasörleri **yan yana** duran klasör. Adı kurulumdan kuruluma değişebilir, bu iki
+klasör hep vardır. `ContentBaked`'ın ya da `Build`'in içine girme; bir üstündeki klasör oyunun klasörüdür.
+
+```
+BioShock Remastered\      <- oyunun klasörü (Steam'de bu ad; başka kurulumda farklı olabilir)
+   Build   ContentBaked   ShaderCache```
+
+- **Steam:** Kütüphane > BioShock: Legacy Sürümü > sağ tık > Yönet > Yerel dosyalara göz at. Steam doğrudan bu klasörü açar
+  (varsayılan yer `...\steamapps\common\BioShock Remastered`).
+- **Başka kurulumlar** (Epic, kopya vb.): oyunu nereye kurduysan orada, yine `Build` ile `ContentBaked`'ın durduğu klasör.
+  Paketleri yalnız Steam sürümünde sınadık; başka kurulumda dosyalar farklı olabilir.
+
 ## Kurulum (elle, önerilen — hiçbir şey çalıştırmadan)
 
 1. Oyunun klasörünü aç: Steam > Kütüphane > **BioShock: Legacy** > sağ tık > Yönet > Yerel dosyalara göz at.
@@ -53,7 +67,7 @@ Altyazı paketiyle dublaj paketi **birlikte kurulmaz**: birini kurmadan önce ö
 İki dosya, paketle aynı yayında ayrı ayrı durur: `Kur.bat` ve `Kaldir.bat`. Bu depodaki `kurulum` klasöründekilerin
 aynısıdır; indirmeden önce burada okuyabilirsin. Zip'in içinde gelmezler.
 
-1. Zip'i aç; çıkan `TurkceDublaj` klasörünü oyunun klasörüne koy.
+1. Zip'i aç; çıkan `TurkceDublaj` klasörünü oyunun klasörüne, yani `Build` ve `ContentBaked`'ın yanına koy.
 2. `Kur.bat` ve `Kaldir.bat`'ı **o `TurkceDublaj` klasörünün içine** kopyala.
 3. Oyun kapalıyken `Kur.bat`'ı çalıştır, sonra oyunun dilini değiştir.
 
