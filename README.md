@@ -41,7 +41,7 @@ BioShock Remastered\      <- oyunun klasörü (Steam'de bu ad; başka kurulumda 
    Build   ContentBaked   ShaderCache```
 
 - **Steam:** Kütüphane > BioShock: Legacy Sürümü > sağ tık > Yönet > Yerel dosyalara göz at. Steam doğrudan bu klasörü açar
-  (varsayılan yer `...\steamapps\common\BioShock Remastered`).
+  (örnek: `C:\Program Files (x86)\Steam\steamapps\common\BioShock Remastered`).
 - **Başka kurulumlar** (Epic, kopya vb.): oyunu nereye kurduysan orada, yine `Build` ile `ContentBaked`'ın durduğu klasör.
   Paketleri yalnız Steam sürümünde sınadık; başka kurulumda dosyalar farklı olabilir.
 
