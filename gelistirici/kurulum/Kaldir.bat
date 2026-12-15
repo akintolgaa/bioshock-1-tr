@@ -19,6 +19,9 @@ tasklist /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | find /I "BioshockHD.exe" 
 if not errorlevel 1 goto :oyun_acik
 set "HATA=0"
 dir /s /b /a-d "%YEDEK%" > "%GECICI%" 2>nul
+rem liste yazılamadıysa (disk dolu, yazma engeli) hiçbir dosya geri konmaz: yedek SİLİNMEDEN durulur
+if not exist "%GECICI%" goto :liste_yok
+for %%Z in ("%GECICI%") do if %%~zZ EQU 0 goto :liste_yok
 for /f "usebackq delims=" %%F in ("%GECICI%") do call :geri "%%F"
 del /f /q "%GECICI%" >nul 2>nul
 if "%HATA%"=="1" goto :yarim
@@ -60,6 +63,11 @@ exit /b 0
 
 :yanlis_yer
 echo Bu klasör oyunun klasöründe değil.
+goto :son_hata
+:liste_yok
+del /f /q "%GECICI%" >nul 2>nul
+echo KALDIRILAMADI: yedek listesi çıkarılamadı (disk dolu ya da oyun klasörüne yazma izni yok) ya da yedek klasörü boş.
+echo Yedekler yerinde, hiçbir şey silinmedi. Yer açıp yeniden dene.
 goto :son_hata
 :yedek_yok
 echo Yedek klasörü yok: Kur.bat ile kurulmuş paket yok. Elle kurduysan Steam ^> BioShock: Legacy Sürümü ^> Özellikler ^> Yüklü dosyalar ^> "dosya bütünlüğünü doğrula" asılları geri getirir.

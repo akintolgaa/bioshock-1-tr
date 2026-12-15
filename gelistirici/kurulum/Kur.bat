@@ -29,6 +29,7 @@ if not errorlevel 1 goto :oyun_acik
 rem paketleri bul; her paketin dosyalarını TRL_ ile başlayan değişkenlerle işaretle (sahipsiz dosya araması için)
 set "PAKETLER="
 for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%KOK%\%%N\liste.txt" call :bul %%N
+if not defined PAKETLER goto :paket_yok
 set "HATA=0"
 set "YEDEKSIZ=0"
 set "UYARI=0"
@@ -63,7 +64,10 @@ for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if not exist "%KOK%\%%N\liste.txt" i
 rem 3. tur: asılları yedekle, paketlerin dosyalarını koy
 for %%N in (%PAKETLER%) do call :kur_paket %%N
 rem ortak ekranlarda en yeni kuşak kazanır: eski paket sonra kurulduysa en yeninin dosyaları yeniden konur
+set "KESKI_ZORLA="
+if "%KESKI%"=="1" set "KESKI_ZORLA=1"
 if "%KESKI%"=="1" call :kur_paket %PMAX%
+set "KESKI_ZORLA="
 if "%HATA%"=="1" goto :yarim
 echo.
 echo KURULDU:
@@ -261,7 +265,8 @@ set "H=%KOK%\%~1"
 set "Y=%YEDEK%\%~1"
 for %%Z in ("%Y%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
 call :boy "%H%"
-if defined KURULU if "%BOY%"=="%~3" goto :k_atla
+if defined KURULU if not defined KESKI_ZORLA if "%BOY%"=="%~3" goto :k_atla
+if exist "%Y%" if "%BOY%"=="%~2" if not "%~2"=="%~3" goto :k_yedek_tazele
 if exist "%Y%" goto :k_koy
 if exist "%Y%.TR_eklendi" goto :k_koy
 if "%~4"=="ekle" goto :k_ekle
@@ -277,8 +282,25 @@ if not defined ZORLA goto :k_koy
 rem zorla: oyunda bizim olmayan bir dosya var (ör. başka bir modun DLL'i) → asıl gibi yedeklenir, Kaldir.bat geri koyar
 :k_yedekle
 copy /y /b "%H%" "%Y%" >nul
+if errorlevel 1 goto :k_yedek_bozuk
 if not exist "%Y%" goto :k_hata
+rem yedek tam mı: boyu oyundaki dosyanınkiyle aynı olmalı (disk dolarsa yarım yedek kalır, ardından asıl dosya ezilirdi)
+set "ASIL_BOY=%BOY%"
+call :boy "%Y%"
+if not "%BOY%"=="%ASIL_BOY%" goto :k_yedek_bozuk
 goto :k_koy
+:k_yedek_bozuk
+del /f /q "%Y%" >nul 2>nul
+echo   YEDEKLENEMEDİ (disk dolu olabilir), dosyaya dokunulmadı:
+goto :k_hata
+:k_yedek_tazele
+rem oyundaki dosya bu paketin beklediği asıl, ama yedekteki başka boyda (oyun güncellenmiş): oyundaki yeniden yedeklenir
+set "SIMDI=%BOY%"
+call :boy "%Y%"
+set "YEDEK_BOY=%BOY%"
+set "BOY=%SIMDI%"
+if "%YEDEK_BOY%"=="%~2" goto :k_koy
+goto :k_yedekle
 :k_isaretle
 rem oyunda olmayan dosya: "biz ekledik" işareti → Kaldir.bat siler
 type nul > "%Y%.TR_eklendi"
@@ -389,6 +411,9 @@ echo "%BEN%" klasörünü, içinde "Build" ve "ContentBaked" bulunan oyun klasö
 goto :son_hata
 :oyun_acik
 echo Oyun açık. Oyunu kapatıp yeniden çalıştır.
+goto :son_hata
+:paket_yok
+echo Kurulacak paket bulunamadı: TR_ klasörlerinin içinde liste.txt yok (zip eksik açılmış olabilir). Hiçbir şey değişmedi.
 goto :son_hata
 :uymuyor
 echo.

@@ -8,14 +8,14 @@ YouTube: **Tolga Akın** — https://www.youtube.com/@akintolga
 
 ## Hangi dosyayı indireyim?
 
-[Son yayın: 0.1.1 (deneme)](https://github.com/tolga636/bioshock-1-tr/releases/tag/v0.1.1) sayfasındaki üç dosyadan
+[Son yayın: 0.1.2 (deneme)](https://github.com/tolga636/bioshock-1-tr/releases/tag/v0.1.2) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | Steam'de seçilecek dil |
 |---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.1.zip` | 한국어 (Korece) |
-| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.1.zip` | Italiano |
-| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.1.zip` | Italiano |
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.2.zip` | 한국어 (Korece) |
+| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.2.zip` | Italiano |
+| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.2.zip` | Italiano |
 
 Dublajda henüz seslendirilmemiş birkaç replik İngilizce çalar. **Oyunun açılışındaki uçak videosu ve batisferdeki konuşma henüz
 Türkçe değil, İtalyanca duyulur**; batisferden çıkınca dublaj başlar. Sonraki sürümde düzelecek.
@@ -89,7 +89,7 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 | Oyun sürümü (oyunda "Game version") | Steam yapı numarası | Uyumlu yayın |
 |---|---|---|
-| v1.0.29852 | 27327739 | 0.1.1 (deneme) |
+| v1.0.29852 | 27327739 | 0.1.2 (deneme) |
 
 ## Güvenlik
 
