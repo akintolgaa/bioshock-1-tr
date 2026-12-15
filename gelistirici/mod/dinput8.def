@@ -1,0 +1,8 @@
+; yonetici.def - DINPUT8.dll vekilinin disa actigi adlar (oyun yalniz DirectInput8Create kullanir)
+LIBRARY DINPUT8
+EXPORTS
+    DirectInput8Create=Vekil_DirectInput8Create
+    DllCanUnloadNow=Vekil_DllCanUnloadNow PRIVATE
+    DllGetClassObject=Vekil_DllGetClassObject PRIVATE
+    YoneticiSina=YoneticiSina_v
+    YoneticiDugme=YoneticiDugme_v

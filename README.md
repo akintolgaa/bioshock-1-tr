@@ -56,7 +56,8 @@ Modlu dosyada gelir. Oyun içinden sorunlu repliği işaretleyip bize bildirmeni
 
 - Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
 - **Esc** menüsünde sağda son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
-- Gönderilen: hangi replik, işaretin, notun ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar bilgisi gönderilmez.
+- Gönderilen: hangi replik, işaretin, notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
+  bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
 
 **Elle kurulum:** dublajı kurduktan sonra `TR_Mod\dosyalar` klasörünün içindeki `Build` klasörünü de oyunun klasörüne kopyala.
 Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
@@ -78,6 +79,12 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 - Program içeren tek dosya modun `DINPUT8.dll`'idir. Zip'ten başka bir **.exe ya da .dll** çıkıyorsa o dosya bizim değildir.
 - Başka yerden "hazır kurulum" diye dağıtılan dosyalar bizim değildir; dosyaların bağlantıları yalnız bu sayfadadır.
+
+## Geliştiriciler ve yapay zekâ asistanları için
+
+Yamanın nasıl çalıştığı, Epic sürümüyle ilgili açık sorular, kurulum betikleri ve geri bildirim modunun kaynak kodu
+[`gelistirici/`](gelistirici/) klasöründe. Yapay zekâ asistanları önce [`AGENTS.md`](AGENTS.md)'yi okur. Sorun bildirmek için
+**Issue**, düzeltme göndermek için **Pull Request** aç.
 
 ## Lisans
 
