@@ -75,7 +75,7 @@ for %%N in (%PAKETLER%) do call :bilgi %%N
 echo.
 call :dil_denetle
 if defined ZORLA echo DİKKAT: sürüm uyumsuzken YİNE DE kuruldu. Oyunda bozulma görürsen Kaldir.bat ile eski hâline döndür.
-if "%UYARI%"=="1" echo YUKARIDAKİ UYARILARA BAK: eski paketin yenisini depodan indir: github.com/tolga636/bioshock-1-tr
+if "%UYARI%"=="1" echo YUKARIDAKİ UYARILARA BAK: eski paketin yenisini depodan indir: github.com/akintolgaa/bioshock-1-tr
 if "%YEDEKSIZ%"=="1" echo NOT: bazı dosyalar zaten TR hâliyle duruyordu, daha önce elle kopyalanmış; asılları yedeklenemedi. Kaldırırken Steam'de dosya bütünlüğünü doğrula.
 echo Asıl dosyaların yedeği "TR_yedek" klasöründe; silme. Hepsini kaldırmak için Kaldir.bat.
 goto :son
@@ -119,7 +119,7 @@ call set "GS=%%S_%2%%"
 call :sayi %GS% GS_SAYI
 call :sayi %3 EN_AZ_SAYI
 if %GS_SAYI% GEQ %EN_AZ_SAYI% exit /b 0
-echo KURULMADI: %1 için %2 en az %3 sürümü olmalı, oyunun klasöründeki %GS%. %2 eski: yenisini depodan indir: github.com/tolga636/bioshock-1-tr
+echo KURULMADI: %1 için %2 en az %3 sürümü olmalı, oyunun klasöründeki %GS%. %2 eski: yenisini depodan indir: github.com/akintolgaa/bioshock-1-tr
 set "HATA=1"
 exit /b 0
 :gerek_yok
@@ -418,7 +418,7 @@ goto :son_hata
 :uymuyor
 echo.
 echo Oyunun dosyaları bu paketlerin beklediği gibi değil; şimdiye kadar hiçbir dosya değişmedi. Olası nedenler:
-echo  1. Oyun sürümün bu paketlerin yapıldığı sürüm değil (Steam dışı kurulum, repack, eski sürüm). Uyumlu paketler: github.com/tolga636/bioshock-1-tr
+echo  1. Oyun sürümün bu paketlerin yapıldığı sürüm değil (Steam dışı kurulum, repack, eski sürüm). Uyumlu paketler: github.com/akintolgaa/bioshock-1-tr
 echo  2. Bir TR paketi daha önce elle kopyalanmış. Steam'de dosya bütünlüğünü doğrula, sonra Kur.bat'ı yeniden çalıştır.
 echo.
 echo YİNE DE KURABİLİRSİN: oyunun şu anki dosyaları "TR_yedek" klasörüne alınır, Kaldir.bat hepsini geri koyar.

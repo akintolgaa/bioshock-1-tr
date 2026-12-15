@@ -8,7 +8,7 @@ YouTube: **Tolga Akın** — https://www.youtube.com/@akintolga
 
 ## Hangi dosyayı indireyim?
 
-[Son yayın: 0.1.2 (deneme)](https://github.com/tolga636/bioshock-1-tr/releases/tag/v0.1.2) sayfasındaki üç dosyadan
+[Son yayın: 0.1.2 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.2) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | Steam'de seçilecek dil |
