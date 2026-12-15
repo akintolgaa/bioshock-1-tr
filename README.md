@@ -4,7 +4,7 @@ Steam'deki **BioShock: Legacy Sürümü** (İngilizce Steam'de *BioShock: Legacy
 için Türkçe yama ve dublaj. BioShock'un 2007'deki eski sürümünde ve BioShock 2'de çalışmaz.
 **Yalnız Steam sürümünde denedik.**
 
-YouTube: **Tolga Akın** — https://www.youtube.com/@akintolga
+YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
 ## Hangi dosyayı indireyim?
 
