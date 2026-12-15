@@ -1,7 +1,7 @@
 # BioShock: Legacy Sürümü — Türkçe altyazı ve Türkçe dublaj
 
 Steam'deki **BioShock: Legacy Sürümü** (İngilizce Steam'de *BioShock: Legacy Edition*, oyunun klasörü `BioShock Remastered`)
-için Türkçe yama. BioShock'un 2007'deki eski sürümünde ve BioShock 2'de çalışmaz.
+için Türkçe yama ve dublaj. BioShock'un 2007'deki eski sürümünde ve BioShock 2'de çalışmaz.
 **Yalnız Steam sürümünde denedik.**
 
 YouTube: **Tolga Akın** — https://www.youtube.com/@akintolga
