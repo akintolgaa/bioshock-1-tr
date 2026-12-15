@@ -54,7 +54,7 @@ Oyunun klasörüne `<OYUN>` diyelim: içinde `Build` ve `ContentBaked` olan klas
    - `bink2w32.dll` var mı?
 
    Steam exe'sinde hepsi ad ile alınıyor, `dxgi.dll` gecikmeli içe aktarmada.
-6. **Mod kuruluysa:** `<OYUN>\Build\Final\TurkceDublaj_GeriBildirim\gunluk.txt` dosyasının ilk 40 satırı. Dosya ya da
+6. **Mod kuruluysa:** `<OYUN>\Build\Final\TurkceDublaj_GeriBildirim\gunluk.txt` dosyasının ilk 40 satırı. **0.1.1 ve öncesinde `menu sinyali … (on plan: '…' '…')` satırları oyun arka plandayken öndeki başka uygulamanın pencere başlığını içerir: bu satırları paylaşmadan önce sil.** (Sonraki sürümde bu bilgi günlüğe yazılmıyor.) Dosya ya da
    klasör hiç yoksa, mod hiç yüklenmemiş demektir; bunu yaz.
 
 ## Kullanıcının onayıyla denenebilecek
