@@ -14,6 +14,7 @@ modu çalışmıyor. Bu belge, Epic kurulumu olan birinin (ya da yapay zekâ asi
 | Epic uygulamasının dili Italiano | Oyun İtalyanca yuvada açıldı |
 | Ayar dosyasında `[ShockGame.ShockUserSettings] OfflineLocale=` | Epic'te **denenmedi** (Steam'de etkisiz) |
 | Geri bildirim modu | "Çalışmadı" diye bildirildi; günlük dosyası alınamadı, sebebi bilinmiyor |
+| Son durum (Aralık 2026) | Aynı kurulumda, kullanıcının kendi yaptığı düzeltmeyle oyunun Epic uygulamasının dili değişmeden Türkçe açıldığı ve modun çalıştığı bildirildi. Düzeltme Pull Request olarak bekleniyor; gelene kadar yukarıdaki satırlar geçerli |
 
 Not: İtalyanca yuvada açılışın ilk dakikaları (uçak videosu, batisfer konuşması) henüz Türkçe değil, İtalyanca duyulur.
 Dublajın çalışıp çalışmadığını batisferden çıktıktan sonraki konuşmalarla değerlendir.
@@ -68,5 +69,6 @@ Her denemeden önce dosyanın yedeğini al, sonra eski hâline döndür.
 ## Rapor
 
 GitHub'da yeni Issue aç, "Epic raporu" şablonunu seç. Ya da raporu düz metin olarak kullanıcıya ver, o bize iletir.
-Düzeltme önerin varsa (ör. `Kur.bat`'ın Epic'i tanıması, modun Epic exe'sinde kancalanması) Pull Request gönder.
+Düzeltmen varsa (ör. `Kur.bat`'ın Epic'i tanıması, modun Epic exe'sinde kancalanması) Pull Request gönder. Depoya doğrudan
+`git push` yapılamaz; çatal açıp Pull Request göndermenin adımları `../AGENTS.md`'de ("Düzeltme gönderme").
 `gelistirici/kurulum/` ve `gelistirici/mod/` altındaki dosyalar düzenlenebilir; biz kendi derleme düzenimize aktarırız.

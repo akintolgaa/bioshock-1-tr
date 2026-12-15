@@ -100,7 +100,8 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 Yamanın nasıl çalıştığı, Epic sürümüyle ilgili açık sorular, kurulum betikleri ve geri bildirim modunun kaynak kodu
 [`gelistirici/`](gelistirici/) klasöründe. Yapay zekâ asistanları önce [`AGENTS.md`](AGENTS.md)'yi okur. Sorun bildirmek için
-**Issue**, düzeltme göndermek için **Pull Request** aç.
+**Issue**, düzeltme göndermek için **Pull Request** aç. Depoya doğrudan `git push` yapılamaz: depoyu çatalla (Fork),
+değişikliği kendi çatalına gönder, oradan Pull Request aç. Adım adım anlatım [`AGENTS.md`](AGENTS.md)'de.
 
 ## Lisans
 
