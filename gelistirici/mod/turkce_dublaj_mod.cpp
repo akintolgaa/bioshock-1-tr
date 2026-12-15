@@ -1309,21 +1309,56 @@ extern "C" int WINAPI YoneticiDugme_v(const char* ad, float* xy) {
     xy[0] = i->second.x; xy[1] = i->second.y; return 1;
 }
 
+static LPSTR (WINAPI *a_gcla)() = nullptr;
+static std::string g_epic_dil, g_komut_satiri;
+static LPSTR WINAPI k_gcla() {
+    if (!g_komut_satiri.empty()) return &g_komut_satiri[0];
+    const char* asil = a_gcla ? a_gcla() : "";
+    std::string s = asil ? asil : "";
+    if (!g_epic_dil.empty()) {
+        std::string k = kucuk(s);
+        size_t p = k.find("-epiclocale=");
+        if (p != std::string::npos) {
+            size_t v = p + 12, e = v;
+            while (e < s.size() && (uint8_t)s[e] > ' ' && s[e] != '"') e++;
+            s.replace(v, e - v, g_epic_dil);
+        } else {
+            s += " -epiclocale=" + g_epic_dil;
+        }
+    }
+    g_komut_satiri = s;
+    return &g_komut_satiri[0];
+}
+static std::string epic_dil_sec(const std::string& ayar) {
+    std::string d = kucuk(ayar);
+    if (d == "kapali" || d == "yok" || d == "0") return "";
+    if (d == "ita" || d == "it") return "it";
+    if (d == "kor" || d == "ko") return "ko";
+    bool epic = GetModuleHandleW(L"EOSSDK-Win32-Shipping.dll") != nullptr ||
+                GetFileAttributesW((g_oyun_kok + L".egstore").c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (!epic) return "";
+    if (GetFileAttributesW((g_oyun_kok + L"TR_Dublaj\\liste.txt").c_str()) != INVALID_FILE_ATTRIBUTES ||
+        GetFileAttributesW((g_oyun_kok + L"TR_yedek\\_kurulu\\TR_Dublaj.txt").c_str()) != INVALID_FILE_ATTRIBUTES) return "it";
+    if (GetFileAttributesW((g_oyun_kok + L"TR_Altyazi\\liste.txt").c_str()) != INVALID_FILE_ATTRIBUTES ||
+        GetFileAttributesW((g_oyun_kok + L"TR_yedek\\_kurulu\\TR_Altyazi.txt").c_str()) != INVALID_FILE_ATTRIBUTES) return "ko";
+    return "it";
+}
+
 static void kur() {
     wchar_t y[MAX_PATH]; DWORD yn = GetModuleFileNameW(g_ben, y, MAX_PATH); if (!yn || yn >= MAX_PATH) return;
     wchar_t* k = wcsrchr(y, L'\\'); if (!k) return;
     std::wstring klasor(y, k + 1), ini_yol = klasor + INI_ADI;     // yol sabit tamponda birleştirilmez: uzun oyun yolunda taşma olmasın
     std::string ic; if (!oku(ini_yol, ic)) return;        // ini yok → mod kapalı, yalnız vekil
     // ini satırları: anahtar=değer (veri, isaret_tusu, gonder, paket). Eşittirsiz tek satır = veri klasörü (eski biçim).
-    std::string veri, tus, adres;
+    std::string veri, tus, adres, epic_ayar;
     for (std::string& l : bol(ic, '\n')) {
         while (!l.empty() && (uint8_t)l.back() <= ' ') l.pop_back(); size_t b = 0; while (b < l.size() && (uint8_t)l[b] <= ' ') b++; l.erase(0, b);
         if (l.empty() || l[0] == ';' || l[0] == '#' || l[0] == '[') continue;
         size_t e = l.find('='); if (e == std::string::npos) { veri = l; continue; }
         std::string a = kucuk(l.substr(0, e)), d = l.substr(e + 1); while (!a.empty() && a.back() == ' ') a.pop_back(); while (!d.empty() && d[0] == ' ') d.erase(0, 1);
-        if (a == "veri") veri = d; else if (a == "isaret_tusu") tus = d; else if (a == "gonder") adres = d; else if (a == "paket") g_paket = d;
+        if (a == "veri") veri = d; else if (a == "isaret_tusu") tus = d; else if (a == "gonder") adres = d; else if (a == "paket") g_paket = d; else if (a == "epic_dil") epic_ayar = d;
     }
-    g_oyun_kok = klasor + L"..\\..\\";                // DLL Build\Final içinde → oyunun klasörü iki üstte (bankadan çalma yolları buna göre)
+    g_oyun_kok = klasor + L"..\\..\\";                // DLL Build\Final (veya Build\FinalEpic) içinde → oyunun klasörü iki üstte
     if (veri.empty()) veri = "TurkceDublaj_GeriBildirim";      // varsayılan: DLL'in yanındaki klasör
     if (veri.back() != '\\') veri += '\\';
     g_veri = genis(veri); if (g_veri.size() < 2 || (g_veri[1] != L':' && g_veri[0] != L'\\')) g_veri = klasor + g_veri;   // göreli yol: DLL'in yanı
@@ -1359,6 +1394,11 @@ static void kur() {
     bool kd = iat("fmodex.dll", "?setPaused@Channel@FMOD@@QAG?AW4FMOD_RESULT@@_N@Z", (void*)k_kanal_dur, (void**)&a_kanal_dur);
     gunluk("kancalar 7: Channel::setPaused=%d (menu isareti)", kd);
     iat("user32.dll", "RegisterRawInputDevices", (void*)k_rrid, (void**)&a_rrid);
+    g_epic_dil = epic_dil_sec(epic_ayar);
+    if (!g_epic_dil.empty()) {
+        bool gca = iat("kernel32.dll", "GetCommandLineA", (void*)k_gcla, (void**)&a_gcla);
+        gunluk("epic dil yonlendirmesi: %s (GetCommandLineA=%d)", g_epic_dil.c_str(), gca);
+    }
     gunluk("kancalar: playSound=%d getName=%d fabrika1=%d fabrika=%d", p, f_ad != nullptr, d1, d0);
     g_cal_olay = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     HANDLE h = CreateThread(nullptr, 0, yardimci, nullptr, 0, nullptr); if (h) CloseHandle(h);

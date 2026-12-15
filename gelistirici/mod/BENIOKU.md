@@ -82,6 +82,7 @@ Satır başına `anahtar=değer`. `;`, `#` ya da `[` ile başlayan satırlar yok
 | `isaret_tusu` | İşaret tuşu: `TAB`, `CAPSLOCK`, `` ` `` / `TILDE`, `INSERT`, `HOME`, `DELETE`, `PAGEUP`, `PAGEDOWN`, `BACKSPACE`, `MOUSE4`, `MOUSE5`, `NUMPAD0`, `NUMPAD5`, `RCTRL`, `RALT`, tek harf/rakam (`A`–`Z`, `0`–`9`), `F1`–`F12` ya da onaltılık tuş kodu (`0x..`) | `Tab` |
 | `gonder` | Raporların gönderileceği sunucu adresi (yayındaki ayar dosyasında yazılı) | **hiçbir şey gönderilmez** |
 | `paket` | Rapora yazılan dublaj paketi adı (sunucu hangi paketle oynandığını ayırır) | `?` |
+| `epic_dil` | Epic sürümünde zorlanacak dil yuvası: `ita` (dublaj), `kor` (yalnız altyazı) ya da `kapali` | Epic'te kurulu pakete göre otomatik (`it` / `ko`) |
 
 Eşittirsiz tek bir satır da veri klasörü sayılır (eski biçim).
 

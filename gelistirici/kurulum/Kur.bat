@@ -27,6 +27,8 @@ if not exist "%KOK%\ContentBaked\pc\" goto :yanlis_yer
 tasklist /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | find /I "BioshockHD.exe" >nul
 if not errorlevel 1 goto :oyun_acik
 rem paketleri bul; her paketin dosyalarını TRL_ ile başlayan değişkenlerle işaretle (sahipsiz dosya araması için)
+set "EPIC_KUR="
+if not exist "%KOK%\Build\Final\BioshockHD.exe" if exist "%KOK%\Build\FinalEpic\BioshockHD.exe" set "EPIC_KUR=1"
 set "PAKETLER="
 for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%KOK%\%%N\liste.txt" call :bul %%N
 if not defined PAKETLER goto :paket_yok
@@ -47,9 +49,11 @@ set "ILK_P="
 set "KMAX="
 set "PMAX="
 set "KESKI=0"
-rem oyunun kendi sürümü (oyunda "Game version" diye görünen): Build\Final\Version.ini ChangeNumber
+rem oyunun kendi sürümü (oyunda "Game version" diye görünen): Build\Final\Version.ini (Epic'te Build\FinalEpic\Version.ini)
 set "OYUN_SURUM="
-if exist "%KOK%\Build\Final\Version.ini" for /f "usebackq tokens=2 delims==" %%V in (`findstr /b /c:"ChangeNumber=" "%KOK%\Build\Final\Version.ini"`) do set "OYUN_SURUM=v1.0.%%V"
+set "VER_INI=%KOK%\Build\Final\Version.ini"
+if not exist "%VER_INI%" if exist "%KOK%\Build\FinalEpic\Version.ini" set "VER_INI=%KOK%\Build\FinalEpic\Version.ini"
+if exist "%VER_INI%" for /f "usebackq tokens=2 delims==" %%V in (`findstr /b /c:"ChangeNumber=" "%VER_INI%"`) do set "OYUN_SURUM=v1.0.%%V"
 for %%N in (%PAKETLER%) do call :surum_karsilastir %%N
 for %%N in (%PAKETLER%) do call :kusak_uyar %%N
 rem 1. tur: yalnız denetim, hiçbir dosya değişmez
@@ -82,7 +86,16 @@ goto :son
 
 :bul
 set "PAKETLER=%PAKETLER% %1"
-for /f "usebackq eol=# tokens=1 delims=|" %%A in ("%KOK%\%1\liste.txt") do set "TRL_%%A=1"
+for /f "usebackq eol=# tokens=1 delims=|" %%A in ("%KOK%\%1\liste.txt") do call :bul_isaret "%%A"
+exit /b 0
+:bul_isaret
+call :hedef_yol "%~1" HY
+set "TRL_%HY%=1"
+exit /b 0
+:hedef_yol
+set "HY=%~1"
+if defined EPIC_KUR if /i "%HY:~0,12%"=="Build\Final\" set "HY=Build\FinalEpic\%HY:~12%"
+set "%2=%HY%"
 exit /b 0
 
 :dil_dosya_denetle
@@ -180,8 +193,9 @@ exit /b 0
 
 :denetle
 rem bir dosya: oyundaki hâli asıl mı, yedeği alınmış mı (bizim kurduğumuz), yoksa yabancı mı?
-set "H=%KOK%\%~1"
-set "Y=%YEDEK%\%~1"
+call :hedef_yol "%~1" HY
+set "H=%KOK%\%HY%"
+set "Y=%YEDEK%\%HY%"
 if not exist "%KOK%\%P%\dosyalar\%~1" goto :d_paket_eksik
 call :boy "%H%"
 if "%~4"=="ekle" goto :d_ekle
@@ -261,8 +275,9 @@ exit /b 0
 
 :kur
 rem yedek kuralı: asıl dosya bir kez yedeklenir; "yine de kur" (ZORLA) kipinde oyunun o anki dosyası da asıl sayılır
-set "H=%KOK%\%~1"
-set "Y=%YEDEK%\%~1"
+call :hedef_yol "%~1" HY
+set "H=%KOK%\%HY%"
+set "Y=%YEDEK%\%HY%"
 for %%Z in ("%Y%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
 call :boy "%H%"
 if defined KURULU if not defined KESKI_ZORLA if "%BOY%"=="%~3" goto :k_atla
