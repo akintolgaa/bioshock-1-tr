@@ -54,6 +54,10 @@ Dublajla altyazısız oynamak istersen oyunun ayarlarında **"Konuşma altyazıl
 
 Modlu dosyada gelir. Oyun içinden sorunlu repliği işaretleyip bize bildirmeni sağlar; oynamak için gerekmez.
 
+![Esc menüsünde sağ üstte modun listesi: son dinlenen replikler, ▶ ve EN düğmeleri, işaret, Ayrıntılı panel ve Gönder](resimler/mod_esc_menusu.png)
+
+*Görüntü geliştirici sürümünden; topluluk modunda başlık "Türkçe dublaj · son dinlenenler" yazar ve sağdaki "ses 1/1" düğmesi yoktur.*
+
 - Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
 - **Esc** menüsünde sağ üstte son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
 - **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir. **Esc** ile tekrar oyun arayüzüne erişime dönersin.
