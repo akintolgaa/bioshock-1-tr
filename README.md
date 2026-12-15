@@ -54,19 +54,24 @@ Dublajla altyazısız oynamak istersen oyunun ayarlarında **"Konuşma altyazıl
 
 Modlu dosyada gelir. Oyun içinden sorunlu repliği işaretleyip bize bildirmeni sağlar; oynamak için gerekmez.
 
-![Esc menüsünde sağ üstte modun listesi: son dinlenen replikler, ▶ ve EN düğmeleri, işaret, Ayrıntılı panel ve Gönder](resimler/mod_esc_menusu.png)
-
-*Görüntü geliştirici sürümünden; topluluk modunda başlık "Türkçe dublaj · son dinlenenler" yazar ve sağdaki "ses 1/1" düğmesi yoktur.*
-
 - Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
+
+  ![Tab ile işaretlenen replik: altyazının üstünde "Sorunlu olarak işaretlendi" bildirimi](resimler/mod_tab_isaret.png)
+
 - **Esc** menüsünde sağ üstte son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
 - **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir. **Esc** ile tekrar oyun arayüzüne erişime dönersin.
+
+  ![Esc menüsünde sağ üstte modun listesi: son dinlenen replikler, ▶ ve EN düğmeleri, işaret, Ayrıntılı panel ve Gönder](resimler/mod_esc_menusu.png)
+
 - **Ayrıntılı panel:** Esc listesinin altındaki düğmeyle ya da bir repliğin yazısına basınca açılır.
   - "Duyduğun replikler" sekmesi: oyunda duyduğun replikler.
   - "Bütün replikler" sekmesi: oyunun bütün replikleri, aramalı. Dikkat: henüz duymadıklarını da gösterir, sürprizi bozabilir.
   - Her replikte Türkçe ve İngilizce metin, ▶ / EN ile dinleme, "Sorunlu" işareti, sorunun türü (dublaj mı metin mi),
     yanlış okunan kelimeye basıp işaretleme ve açıklama alanı.
   - "Hepsini gönder" beklemeden gönderir.
+
+  ![Ayrıntılı panel: solda duyulan replikler, sağda seçili repliğin Türkçe ve İngilizce metni, Sorunlu, Dublaj sorunlu / Metin sorunlu ve not alanı](resimler/mod_ayrintili_panel.png)
+
 - Gönderilen: hangi replik, işaretin, notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
   bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
 
