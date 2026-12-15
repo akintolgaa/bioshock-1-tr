@@ -55,7 +55,8 @@ Dublajla altyazısız oynamak istersen oyunun ayarlarında **"Konuşma altyazıl
 Modlu dosyada gelir. Oyun içinden sorunlu repliği işaretleyip bize bildirmeni sağlar; oynamak için gerekmez.
 
 - Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
-- **Esc** menüsünde sağda son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
+- **Esc** menüsünde sağ üstte son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
+- **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir.  **Esc** ile tekrar oyun arayüzüne erişime dönersin.
 - Gönderilen: hangi replik, işaretin, notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
   bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
 
