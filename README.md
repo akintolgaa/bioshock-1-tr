@@ -56,7 +56,13 @@ Modlu dosyada gelir. Oyun içinden sorunlu repliği işaretleyip bize bildirmeni
 
 - Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
 - **Esc** menüsünde sağ üstte son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
-- **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir.  **Esc** ile tekrar oyun arayüzüne erişime dönersin.
+- **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir. **Esc** ile tekrar oyun arayüzüne erişime dönersin.
+- **Ayrıntılı panel:** Esc listesinin altındaki düğmeyle ya da bir repliğin yazısına basınca açılır.
+  - "Duyduğun replikler" sekmesi: oyunda duyduğun replikler.
+  - "Bütün replikler" sekmesi: oyunun bütün replikleri, aramalı. Dikkat: henüz duymadıklarını da gösterir, sürprizi bozabilir.
+  - Her replikte Türkçe ve İngilizce metin, ▶ / EN ile dinleme, "Sorunlu" işareti, sorunun türü (dublaj mı metin mi),
+    yanlış okunan kelimeye basıp işaretleme ve açıklama alanı.
+  - "Hepsini gönder" beklemeden gönderir.
 - Gönderilen: hangi replik, işaretin, notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
   bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
 
