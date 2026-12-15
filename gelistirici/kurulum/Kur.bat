@@ -26,9 +26,10 @@ if not defined TANINDI goto :ad_degismis
 if not exist "%KOK%\ContentBaked\pc\" goto :yanlis_yer
 tasklist /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | find /I "BioshockHD.exe" >nul
 if not errorlevel 1 goto :oyun_acik
-rem paketleri bul; her paketin dosyalarını TRL_ ile başlayan değişkenlerle işaretle (sahipsiz dosya araması için)
+rem Epic kurulumu: oyun Build\Final yerine Build\FinalEpic klasöründen çalışır; paketteki Build\Final\ dosyaları oraya konur
 set "EPIC_KUR="
 if not exist "%KOK%\Build\Final\BioshockHD.exe" if exist "%KOK%\Build\FinalEpic\BioshockHD.exe" set "EPIC_KUR=1"
+rem paketleri bul; her paketin dosyalarını TRL_ ile başlayan değişkenlerle işaretle (sahipsiz dosya araması için)
 set "PAKETLER="
 for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%KOK%\%%N\liste.txt" call :bul %%N
 if not defined PAKETLER goto :paket_yok
@@ -49,10 +50,10 @@ set "ILK_P="
 set "KMAX="
 set "PMAX="
 set "KESKI=0"
-rem oyunun kendi sürümü (oyunda "Game version" diye görünen): Build\Final\Version.ini (Epic'te Build\FinalEpic\Version.ini)
+rem oyunun kendi sürümü (oyunda "Game version" diye görünen): Build\Final\Version.ini ChangeNumber (Epic'te Build\FinalEpic\Version.ini)
 set "OYUN_SURUM="
 set "VER_INI=%KOK%\Build\Final\Version.ini"
-if not exist "%VER_INI%" if exist "%KOK%\Build\FinalEpic\Version.ini" set "VER_INI=%KOK%\Build\FinalEpic\Version.ini"
+if defined EPIC_KUR set "VER_INI=%KOK%\Build\FinalEpic\Version.ini"
 if exist "%VER_INI%" for /f "usebackq tokens=2 delims==" %%V in (`findstr /b /c:"ChangeNumber=" "%VER_INI%"`) do set "OYUN_SURUM=v1.0.%%V"
 for %%N in (%PAKETLER%) do call :surum_karsilastir %%N
 for %%N in (%PAKETLER%) do call :kusak_uyar %%N
@@ -89,13 +90,13 @@ set "PAKETLER=%PAKETLER% %1"
 for /f "usebackq eol=# tokens=1 delims=|" %%A in ("%KOK%\%1\liste.txt") do call :bul_isaret "%%A"
 exit /b 0
 :bul_isaret
-call :hedef_yol "%~1" HY
+call :hedef_yol "%~1"
 set "TRL_%HY%=1"
 exit /b 0
 :hedef_yol
+rem paketteki yol - oyundaki yol (HY): Epic kurulumunda Build\Final\ ile başlayan yol Build\FinalEpic\ olur, ötekiler aynı kalır
 set "HY=%~1"
 if defined EPIC_KUR if /i "%HY:~0,12%"=="Build\Final\" set "HY=Build\FinalEpic\%HY:~12%"
-set "%2=%HY%"
 exit /b 0
 
 :dil_dosya_denetle
@@ -156,6 +157,8 @@ set "PMAX=%1"
 if not defined O exit /b 0
 if not defined OYUN_SURUM goto :sk_paketler
 if "%O%"=="%OYUN_SURUM%" goto :sk_paketler
+rem Epic yapısının numarası Steam'inkinden başka, dosyaları aynı: numara uyarısı verilmez, dosyalar aşağıda tek tek denetlenir
+if defined EPIC_KUR goto :sk_paketler
 echo UYARI: %1 oyunun %O% sürümü için yapılmış; senin oyunun %OYUN_SURUM%. Oyununa uyan paketi depodan indir.
 set "UYARI=1"
 :sk_paketler
@@ -193,7 +196,7 @@ exit /b 0
 
 :denetle
 rem bir dosya: oyundaki hâli asıl mı, yedeği alınmış mı (bizim kurduğumuz), yoksa yabancı mı?
-call :hedef_yol "%~1" HY
+call :hedef_yol "%~1"
 set "H=%KOK%\%HY%"
 set "Y=%YEDEK%\%HY%"
 if not exist "%KOK%\%P%\dosyalar\%~1" goto :d_paket_eksik
@@ -275,7 +278,7 @@ exit /b 0
 
 :kur
 rem yedek kuralı: asıl dosya bir kez yedeklenir; "yine de kur" (ZORLA) kipinde oyunun o anki dosyası da asıl sayılır
-call :hedef_yol "%~1" HY
+call :hedef_yol "%~1"
 set "H=%KOK%\%HY%"
 set "Y=%YEDEK%\%HY%"
 for %%Z in ("%Y%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
@@ -371,10 +374,16 @@ if defined DIL_DOSYA goto :dil_bulundu
 echo Oyunun dil ayarı bulunamadı. Türkçe için oyunun dilini %ISTENEN% (%ISTENEN_AD%) yap.
 exit /b 0
 :dil_epic
-rem EPIC: oyun dilini YALNIZ Epic uygulamasının dilinden alır (bir Epic kurulumunda denendi). Oyunun ayar dosyasındaki
-rem Language satırı da, oyuna eklenen -epiclocale argümanı da etkisiz (oyun İngilizce kaldı). Yalnız yol gösterilir.
+rem EPIC: oyun dilini Epic uygulamasının oyunu başlatırken verdiği dilden alır (uygulamanın kendi dili). Oyunun ayar
+rem dosyasındaki Language satırı da, oyuna sonradan eklenen -epiclocale argümanı da etkisiz. Geri bildirim modu kuruluysa
+rem o değeri kendisi Türkçe yuvaya çevirir; kurulu değilse Epic uygulamasının dili değiştirilir. Yalnız yol gösterilir.
+if exist "%KOK%\TR_Mod\liste.txt" goto :dil_epic_mod
 echo Epic kurulumu: oyun dilini Epic uygulamasının dilinden alır. Türkçe için Epic uygulamasında
 echo   Ayarlar ^> Dil ^> %ISTENEN_AD% seç, sonra oyunu yeniden başlat. Bütün Epic uygulaması o dile geçer.
+echo   Geri bildirim modlu paketi kurarsan buna gerek kalmaz: mod oyunu Türkçe açar.
+exit /b 0
+:dil_epic_mod
+echo Epic kurulumu: geri bildirim modu kurulu; oyun, Epic uygulamasının dili değişmeden Türkçe açılır.
 exit /b 0
 :dil_bulundu
 call set "DIL_GORELI=%%DIL_DOSYA:%KOK%\=%%"

@@ -2,14 +2,15 @@
 
 > **English summary:** Turkish subtitle + Turkish dub patch for *BioShock Remastered* (Steam: *BioShock: Legacy Edition*,
 > app 409710, game v1.0.29852). It hijacks two language slots: **Italian = Turkish dub + subtitles**, **Korean = Turkish
-> subtitles, English audio**. Tested **only on Steam**. We need help with the **Epic Games Store** version: read
-> `gelistirici/EPIC.md`, collect the listed facts (read-only, redact personal data and `-AUTH_*` tokens), and report them as a
-> GitHub **Issue**; send fixes as a **Pull Request**. You have **no push access** to this repository: fork it, push your
+> subtitles, English audio**. Tested by us **only on Steam**. **Epic Games Store** support was added in 0.1.4 from a
+> contributor's findings (the game runs from `Build\FinalEpic`; the feedback mod redirects `-epiclocale`) but our build is
+> untested on Epic: read `gelistirici/EPIC.md`, try it, collect the listed facts (read-only, redact personal data and
+> `-AUTH_*` tokens), and report them as a GitHub **Issue**; send fixes as a **Pull Request**. You have **no push access** to this repository: fork it, push your
 > branch to the fork, open the Pull Request from there (exact steps below, "Düzeltme gönderme"). Docs are in Turkish; answer
 > the user in their language.
 
 Bu depo BioShock Remastered (Steam'de "BioShock: Legacy Sürümü") için Türkçe altyazı ve Türkçe dublaj yamasının yayın
-yeridir. Kullanıcın seni bu depoyu incelemen için getirdiyse, büyük olasılıkla **Epic sürümünde** yamanın neden çalışmadığını
+yeridir. Kullanıcın seni bu depoyu incelemen için getirdiyse, büyük olasılıkla **Epic sürümünde** yamayı denememize ya da bir sorunu
 bulmamıza yardım edeceksin. Önce bu dosyayı, sonra `gelistirici/TEKNIK.md` ve `gelistirici/EPIC.md`'yi oku.
 **Bir şeyi düzelttiysen** ve `git push` reddedildiyse aşağıdaki "Düzeltme gönderme" bölümünü uygula.
 
@@ -17,9 +18,9 @@ bulmamıza yardım edeceksin. Önce bu dosyayı, sonra `gelistirici/TEKNIK.md` v
 
 | Yol | Ne |
 |---|---|
-| `README.md` | Oyuncu için kurulum anlatımı (yalnız Steam) |
+| `README.md` | Oyuncu için kurulum anlatımı (Steam; Epic bölümü ayrı) |
 | `gelistirici/TEKNIK.md` | Yamanın nasıl çalıştığı: dil yuvaları, dosya türleri, paket yapısı, ölçülmüş gerçekler |
-| `gelistirici/EPIC.md` | Epic sürümü için bilinenler, açık sorular, toplanacak bilgiler, rapor biçimi |
+| `gelistirici/EPIC.md` | Epic sürümü: durum, bilinenler, yamanın Epic'te yaptıkları, açık kalanlar, rapor biçimi |
 | `gelistirici/kurulum/` | Kurulum yardımcısı `Kur.bat` / `Kaldir.bat`: zip'lerdekinin güncel hâli (asıllarını bizim derleme düzenimiz üretir) |
 | `gelistirici/mod/` | Geri bildirim modunun (`DINPUT8.dll`) kaynak kodu ve derleme talimatı |
 | Yayınlar (Releases) | Üç zip: yalnız altyazı / dublaj ve altyazı / dublaj, altyazı ve mod. Oyun dosyaları zip'lerde, depoda değil |
@@ -129,7 +130,8 @@ bize ulaştırır.
 
 - Oyun dilini **Steam'den** alır (Steam API → `int, fra, deu, ita, esp, jpn, chn, cht, kor`). Türkçe yuvası yok; yama
   **İtalyanca** ve **Korece** yuvaların dile özgü dosyalarını Türkçe olanlarla değiştirir.
-- **Epic'te** dil, Epic uygulamasının dilinden gelir (ölçüldü: Epic uygulaması Italiano → oyun İtalyanca yuvada açıldı).
-  Ayar dosyasındaki `Language=` ve `-epiclocale=it` argümanı işe yaramadı. Ayrıntı ve açık sorular `gelistirici/EPIC.md`'de.
+- **Epic'te** oyun `Build\FinalEpic` klasöründen çalışır ve dili komut satırındaki **ilk** `-epiclocale=` değerinden alır;
+  onu Epic uygulaması kendi diliyle verir. Geri bildirim modu bu değeri Türkçe yuvaya çevirir; mod yoksa Epic uygulamasının
+  dili değiştirilir. Ayar dosyasındaki `Language=` etkisiz. Ayrıntı ve açık kalanlar `gelistirici/EPIC.md`'de.
 - Kurulum: zip'teki `TR_*` klasörlerindeki `dosyalar\` içeriği oyunun klasörüne kopyalanır (elle ya da `Kur.bat` ile;
   `Kur.bat` asılları `TR_yedek\`e alır, `Kaldir.bat` geri koyar).

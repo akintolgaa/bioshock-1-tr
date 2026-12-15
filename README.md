@@ -2,20 +2,20 @@
 
 Steam'deki **BioShock: Legacy Sürümü** (İngilizce Steam'de *BioShock: Legacy Edition*, oyunun klasörü `BioShock Remastered`)
 için Türkçe yama ve dublaj. BioShock'un 2007'deki eski sürümünde ve BioShock 2'de çalışmaz.
-**Yalnız Steam sürümünde denedik.**
+**Steam sürümünde denedik.** Epic sürümü için destek 0.1.4 ile eklendi: [Epic sürümü](#epic-sürümü).
 
 YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
 ## Hangi dosyayı indireyim?
 
-[Son yayın: 0.1.3 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.3) sayfasındaki üç dosyadan
+[Son yayın: 0.1.4 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.4) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | Steam'de seçilecek dil |
 |---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.3.zip` | 한국어 (Korece) |
-| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.3.zip` | Italiano |
-| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.3.zip` | Italiano |
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.4.zip` | 한국어 (Korece) |
+| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.4.zip` | Italiano |
+| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.4.zip` | Italiano |
 
 Dublajda henüz seslendirilmemiş birkaç replik İngilizce çalar. **Oyunun açılışındaki uçak videosu ve batisferdeki konuşma henüz
 Türkçe değil, İtalyanca duyulur**; batisferden çıkınca dublaj başlar. Sonraki sürümde düzelecek.
@@ -50,9 +50,33 @@ yazıdır, çalıştırmadan önce Not Defteri ile açıp okuyabilirsin.
 
 Dublajla altyazısız oynamak istersen oyunun ayarlarında **"Konuşma altyazıları"**nı kapat.
 
+## Epic sürümü
+
+0.1.4 ile eklendi. Bir katkıcı kendi Epic kurulumunda çalıştığını bildirdi; biz Epic'te deneyemedik. Denersen sonucu
+[Issue #2](https://github.com/akintolgaa/bioshock-1-tr/issues/2)'ye yaz.
+
+- **`Kur.bat` ile kur.** Epic'te oyun `Build\FinalEpic` klasöründen çalışır; yardımcı bunu tanır ve dosyaları doğru yere koyar.
+- **Modlu dosyayı kurarsan** oyun, Epic uygulamasının dili değişmeden Türkçe açılır.
+- **Modsuz kurarsan** Epic uygulamasının dilini değiştirmen gerekir: Ayarlar > Dil > Italiano (dublaj) ya da 한국어 (yalnız
+  altyazı). Bütün Epic uygulaması o dile geçer.
+
+Ayrıntı: [`gelistirici/EPIC.md`](gelistirici/EPIC.md).
+
 ## Geri bildirim modu (isteğe bağlı)
 
-Modlu dosyada gelir. Oyun içinden sorunlu repliği işaretleyip bize bildirmeni sağlar; oynamak için gerekmez.
+Modlu dosyada gelir. Oyun içinden sorunlu repliği ya da altyazıyı işaretleyip bize bildirmeni sağlar; oynamak için gerekmez.
+
+- **Üç konum:** Esc menüsünde, listenin üstündeki anahtarla seçilir. Mod oyunun diline göre açılır: Italiano'da Dublaj,
+  Korecede Altyazı.
+
+  | Konum | Ne değerlendirilir |
+  |---|---|
+  | Dublaj | Türkçe ses ve altyazı |
+  | Altyazı | Yalnız Türkçe altyazı (ses İngilizce çalarken) |
+  | Kapalı | Mod kapanır: hiçbir şey göstermez, kaydetmez, göndermez |
+
+  Yalnız altyazıyı değerlendirmek için: modlu dosyayı kur, `Yalniz_Altyazi` dosyasındaki `TR_Altyazi` klasörünü de oyunun
+  klasörüne koyup `Kur.bat`'ı yeniden çalıştır, Steam'de 한국어 (Korece) seç.
 
 - Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
 
@@ -82,14 +106,15 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 - Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü Dosyalar > **"Oyun dosyalarının bütünlüğünü doğrula"**.
   Steam asıl dosyaları geri getirir. Sonra dili eski hâline al.
-- Modu kurduysan `Build\Final\DINPUT8.dll` ve `Build\Final\TurkceDublaj_GeriBildirim.ini` dosyalarını da sil.
+- Modu kurduysan `Build\Final\DINPUT8.dll` ve `Build\Final\TurkceDublaj_GeriBildirim.ini` dosyalarını da sil
+  (Epic'te klasör `Build\FinalEpic`).
 - `Kur.bat` ile kurduysan `Kaldir.bat` hepsini kaldırır.
 
 ## Uyumluluk
 
 | Oyun sürümü (oyunda "Game version") | Steam yapı numarası | Uyumlu yayın |
 |---|---|---|
-| v1.0.29852 | 27327739 | 0.1.3 (deneme) |
+| v1.0.29852 | 27327739 | 0.1.4 (deneme) |
 
 ## Güvenlik
 
@@ -98,7 +123,7 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 ## Geliştiriciler ve yapay zekâ asistanları için
 
-Yamanın nasıl çalıştığı, Epic sürümüyle ilgili açık sorular, kurulum betikleri ve geri bildirim modunun kaynak kodu
+Yamanın nasıl çalıştığı, Epic sürümüyle ilgili bilinenler, kurulum betikleri ve geri bildirim modunun kaynak kodu
 [`gelistirici/`](gelistirici/) klasöründe. Yapay zekâ asistanları önce [`AGENTS.md`](AGENTS.md)'yi okur. Sorun bildirmek için
 **Issue**, düzeltme göndermek için **Pull Request** aç. Depoya doğrudan `git push` yapılamaz: depoyu çatalla (Fork),
 değişikliği kendi çatalına gönder, oradan Pull Request aç. Adım adım anlatım [`AGENTS.md`](AGENTS.md)'de.
