@@ -1,7 +1,12 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez.
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.5**'tir.
+
+**Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada geliştirici sürümüne
+özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir.
+İkisinin davranışı otomatik sınamada karşılaştırılır (aynı sonuç). Bilinen tek fark: yayındaki DLL `Sound::getLength` çağrısını
+da kancalar, ama o kanca bu sürümde hiçbir şey yapmaz (yalnız asıl işlevi çağırır).
 
 Kısaca ne yapar:
 
@@ -11,9 +16,11 @@ Kısaca ne yapar:
   Esc menüsü açık mı), DXGI / Direct3D 11 (ekrana çizmek için), birkaç fare/klavye fonksiyonu (pencere açıkken giriş oyuna
   gitmesin). Makine koduna yama yapmaz.
 - Pencereyi [Dear ImGui](https://github.com/ocornut/imgui) ile çizer.
-- Oyunda: **Tab** o an çalan repliği "sorunlu" işaretler (3 sn içinde yeniden basınca geri alır). **Esc** menüsünde sağda son
-  dinlenen replikler görünür (Türkçesini / İngilizcesini çal, iyi/sorunlu, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
+- Oyunda: **Tab** o an çalan (ya da son 5 sn içinde biten) repliği "sorunlu" işaretler (3 sn içinde yeniden basınca geri alır).
+  Oyunda Türkçesi olmayan (İngilizce çalan) replik işaretlenmez, yalnız bildirim çıkar. **Esc** menüsünde sağda son dinlenen
+  Türkçe replikler görünür (Türkçesini / İngilizcesini çal, iyi/sorunlu, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
   sorun etiketi, yanlış okunan kelime ve açıklama eklenebilir.
+- Oyun açılınca ilk 30 saniye sol üstte tuşları hatırlatan kısa bir yazı görünür (tuş adları sarı kutuda); sonra kaybolur.
 - Aynı klasörde `TurkceDublaj_GeriBildirim.ini` yoksa yalnız vekillik yapar, başka hiçbir şey yapmaz.
 
 ## Dosyalar
@@ -84,8 +91,16 @@ Veri klasöründeki dosyalar:
 |---|---|
 | `satirlar.tsv` | Replik listesi (yalnız okunur) |
 | `kararlar.tsv` | Oyuncunun işaretleri ve notları (yalnız sonuna eklenir; aynı replik için son satır geçerli) |
-| `gonderildi.txt` | `kararlar.tsv`'nin ne kadarının gönderildiği (bayt) |
+| `gonderildi.txt` | `kararlar.tsv`'nin ne kadarının gönderildiği (bayt). Önce `gonderildi.tmp`'ye yazılır, sonra yerine taşınır |
 | `gunluk.txt` | Modun günlüğü (sorun ararken) |
+
+**Günlük (`gunluk.txt`).** Yalnız modun kendi olayları yazılır: açılış satırı (mod sürümü, işaret tuşu, gönderim açık mı), hangi
+kancaların kurulduğu, replik listesinin boyu, oyunun açtığı ilk 60 ses bankasının yolu (oyun tam yol verirse oyunun kurulu olduğu
+klasör de görünür), çalan seslerin adları, oyunun kendi penceresinin sınıfı, oyunun kaç ses kanalını duraklattığı, menünün açılıp
+kapanması ("oyun önde mi" bilgisiyle), konan / kaldırılan işaretler ve gönderimin sonucu. Başka uygulamaların pencere başlığı ya
+da pencere sınıfı günlüğe **yazılmaz**. (0.4 ve öncesi yazıyordu: oyundan başka bir pencereye geçildiğinde öndeki pencerenin
+sınıfı ve başlığı günlüğe düşüyordu. Eski bir sürümden kalma `gunluk.txt`'yi birine göndermeden önce buna bak ya da dosyayı sil;
+mod yenisini açar.)
 
 Rastgele oyuncu numarası `%LOCALAPPDATA%\TurkceDublaj\oyuncu.txt`'de tutulur (orası açılamazsa veri klasöründe).
 
@@ -95,7 +110,9 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
 
 - **Nasıl:** WinHTTP ile `POST` (adres `https://` ise TLS), `Content-Type: text/plain; charset=utf-8`, istemci adı
   `TurkceDublaj-GeriBildirim`. Yönlendirme izlenmez; 200 ya da 302 yanıtı "alındı" sayılır. 200 yanıtının içindeki
-  `"alinan"` / `"reddedilen"` / `"nedenler"` alanları okunup günlüğe ve ekrana yazılır.
+  `"alinan"` / `"reddedilen"` sayıları okunur ve menüde "Gönder"in sonucu olarak gösterilir (kaç satır alındı, kaç satır
+  reddedildi). Reddedilen satır varsa sayılar günlüğe de yazılır; `"nedenler"` alanı **yalnız günlüğe** yazılır (ilk 120
+  karakteri), ekranda gösterilmez.
 - **Ne zaman:** her 60 saniyede bir bakılır; bir satır ancak 10 dakika eskiyince gider (yanlış işareti geri alma fırsatı).
   Menüdeki "Gönder" ya da paneldeki "Hepsini gönder" beklemeyi atlar. Gönderilemezse (internet yok) sonra yeniden denenir;
   aynı satır ikinci kez gönderilmez.
@@ -104,7 +121,7 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
   ```
   oyun<TAB>bs1
   oyuncu<TAB>r + 16 onaltılık hane (rastgele, bir kez üretilir)
-  mod<TAB>0.4
+  mod<TAB>0.5
   paket<TAB><ayar dosyasındaki paket>
   ---
   <kararlar.tsv'nin henüz gönderilmemiş satırları>
