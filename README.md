@@ -8,17 +8,16 @@ YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
 ## Hangi dosyayı indireyim?
 
-[Son yayın: 0.1.4 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.4) sayfasındaki üç dosyadan
+[Son yayın: 0.1.5 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.5) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | Steam'de seçilecek dil |
 |---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.4.zip` | 한국어 (Korece) |
-| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.4.zip` | Italiano |
-| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.4.zip` | Italiano |
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.5.zip` | 한국어 (Korece) |
+| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.5.zip` | Italiano |
+| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.5.zip` | Italiano |
 
-Dublajda henüz seslendirilmemiş birkaç replik İngilizce çalar. **Oyunun açılışındaki uçak videosu ve batisferdeki konuşma henüz
-Türkçe değil, İtalyanca duyulur**; batisferden çıkınca dublaj başlar. Sonraki sürümde düzelecek.
+Dublajda henüz seslendirilmemiş birkaç replik İngilizce çalar. Açılış videosu dahil 16 ara sahne videosu artık İtalyanca yerine İngilizce duyulur. **Batisferdeki konuşma henüz Türkçe değil, İtalyanca duyulur**; batisferden çıkınca dublaj başlar.
 
 ## Kurulum
 
@@ -78,11 +77,11 @@ Modlu dosyada gelir. Oyun içinden sorunlu repliği ya da altyazıyı işaretley
   Yalnız altyazıyı değerlendirmek için: modlu dosyayı kur, `Yalniz_Altyazi` dosyasındaki `TR_Altyazi` klasörünü de oyunun
   klasörüne koyup `Kur.bat`'ı yeniden çalıştır, Steam'de 한국어 (Korece) seç.
 
-- Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler (3 saniye içinde yeniden basarsan geri alır).
+- Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler; replik, konuşmalı video ya da haritaya gömülü konuşma henüz Türkçe değilse "dublajı eksik" diye işaretler (3 saniye içinde yeniden basarsan geri alır). Duraklatılan ya da araya kısa ses giren konuşmalar bitene dek takip edilir.
 
   ![Tab ile işaretlenen replik: altyazının üstünde "Sorunlu olarak işaretlendi" bildirimi](resimler/mod_tab_isaret.png)
 
-- **Esc** menüsünde sağ üstte son replikler görünür: ▶ Türkçesini, EN İngilizcesini çalar; not yazıp "Gönder"e basabilirsin.
+- **Esc** menüsünde sağ üstte son 8 replik görünür: ▶ Türkçesini, EN İngilizcesini çalar (`[eksik]` Türkçe olmayanlar için); not yazıp "Gönder"e basabilirsin.
 - **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir. **Esc** ile tekrar oyun arayüzüne erişime dönersin.
 
   ![Esc menüsünde sağ üstte modun listesi: son dinlenen replikler, ▶ ve EN düğmeleri, işaret, Ayrıntılı panel ve Gönder](resimler/mod_esc_menusu.png)
@@ -90,13 +89,13 @@ Modlu dosyada gelir. Oyun içinden sorunlu repliği ya da altyazıyı işaretley
 - **Ayrıntılı panel:** Esc listesinin altındaki düğmeyle ya da bir repliğin yazısına basınca açılır.
   - "Duyduğun replikler" sekmesi: oyunda duyduğun replikler.
   - "Bütün replikler" sekmesi: oyunun bütün replikleri, aramalı. Dikkat: henüz duymadıklarını da gösterir, sürprizi bozabilir.
-  - Her replikte Türkçe ve İngilizce metin, ▶ / EN ile dinleme, "Sorunlu" işareti, sorunun türü (dublaj mı metin mi),
+  - Her replikte Türkçe ve İngilizce metin, ▶ / EN ile dinleme, "Sorunlu" (Türkçe olmayanlarda "Dublajı eksik" ve "Altyazı") kartı, sorunun türü (dublaj mı metin mi),
     yanlış okunan kelimeye basıp işaretleme ve açıklama alanı.
   - "Hepsini gönder" beklemeden gönderir.
 
   ![Ayrıntılı panel: solda duyulan replikler, sağda seçili repliğin Türkçe ve İngilizce metni, Sorunlu, Dublaj sorunlu / Metin sorunlu ve not alanı](resimler/mod_ayrintili_panel.png)
 
-- Gönderilen: hangi replik, işaretin, notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
+- Gönderilen: hangi replik, işaretin (`"dublajı eksik"` dahil), notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
   bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
 
 **Elle kurulum:** dublajı kurduktan sonra `TR_Mod\dosyalar` klasörünün içindeki `Build` klasörünü de oyunun klasörüne kopyala.
@@ -114,7 +113,7 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 | Oyun sürümü (oyunda "Game version") | Steam yapı numarası | Uyumlu yayın |
 |---|---|---|
-| v1.0.29852 | 27327739 | 0.1.4 (deneme) |
+| v1.0.29852 | 27327739 | 0.1.5 (deneme) |
 
 ## Güvenlik
 

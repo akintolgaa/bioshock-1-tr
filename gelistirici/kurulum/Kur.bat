@@ -24,7 +24,7 @@ set "TANINDI="
 for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if /i "%%N"=="%BEN%" set "TANINDI=1"
 if not defined TANINDI goto :ad_degismis
 if not exist "%KOK%\ContentBaked\pc\" goto :yanlis_yer
-tasklist /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | find /I "BioshockHD.exe" >nul
+"%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | "%SystemRoot%\System32\find.exe" /I "BioshockHD.exe" >nul
 if not errorlevel 1 goto :oyun_acik
 rem Epic kurulumu: oyun Build\Final yerine Build\FinalEpic klasöründen çalışır; paketteki Build\Final\ dosyaları oraya konur
 set "EPIC_KUR="

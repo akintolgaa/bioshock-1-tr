@@ -15,7 +15,7 @@ echo TR yamaları - kaldırma (BioShock Remastered)
 echo.
 if not exist "%KOK%\ContentBaked\pc\" goto :yanlis_yer
 if not exist "%YEDEK%\" goto :yedek_yok
-tasklist /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | find /I "BioshockHD.exe" >nul
+"%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | "%SystemRoot%\System32\find.exe" /I "BioshockHD.exe" >nul
 if not errorlevel 1 goto :oyun_acik
 set "HATA=0"
 dir /s /b /a-d "%YEDEK%" > "%GECICI%" 2>nul
