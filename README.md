@@ -8,14 +8,14 @@ YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
 ## Hangi dosyayı indireyim?
 
-[Son yayın: 0.1.7 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.7) sayfasındaki üç dosyadan
+[Son yayın: 0.1.8 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.8) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | Steam'de seçilecek dil |
 |---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.7.zip` | 한국어 (Korece) |
-| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.7.zip` | Italiano |
-| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.7.zip` | Italiano |
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.8.zip` | 한국어 (Korece) |
+| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.8.zip` | Italiano |
+| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.8.zip` | Italiano |
 
 Batisfer konuşması, düşmanların ve bölüm içindeki kişilerin sözleri, açılış dahil 18 video da artık Türkçe. Yönetmen yorumu videoları İngilizce sesli, Türkçe altyazılı. Oyunun fragmanı İngilizce; Türkçesi olmayan sesler oyundaki asıl hâliyle çalar.
 
@@ -43,6 +43,9 @@ BioShock Remastered\
    TR_Dublaj\       <- zip'ten (hangi dosyayı indirdiysen onun klasörleri)
    TR_yedek\        <- Kur.bat açar: oyunun asıl dosyaları, silme
 ```
+
+`TR_` klasörleri `Build` ve `ContentBaked` ile **yan yana** durmalı. Windows'un "Tümünü ayıkla"sı zip'in adıyla fazladan bir klasör açar;
+öyleyse `TR_` klasörlerini onun içinden çıkarıp oyunun klasörüne taşı.
 
 `Kur.bat` oyun sürümünü denetler, asıl dosyaları `TR_yedek` klasörüne alır; `Kaldir.bat` hepsini geri koyar. İkisi de düz
 yazıdır, çalıştırmadan önce Not Defteri ile açıp okuyabilirsin.
@@ -92,11 +95,12 @@ Modlu dosyada gelir. Oyun içinden sorunlu repliği ya da altyazıyı işaretley
   - Her replikte Türkçe ve İngilizce metin, ▶ / EN ile dinleme, "Sorunlu" (Türkçe olmayanlarda "Dublajı eksik" ve "Altyazı") kartı, sorunun türü (dublaj mı metin mi),
     yanlış okunan kelimeye basıp işaretleme ve açıklama alanı.
   - "Hepsini gönder" beklemeden gönderir.
+  - En altta, satırın başındaki "Kullanıcı:" kutusuna istersen bir ad yazabilirsin; bildirimin kimden geldiğini biliriz. Boş kalabilir.
 
   ![Ayrıntılı panel: solda duyulan replikler, sağda seçili repliğin Türkçe ve İngilizce metni, Sorunlu, Dublaj sorunlu / Metin sorunlu ve not alanı](resimler/mod_ayrintili_panel.png)
 
-- Gönderilen: hangi replik, işaretin (`"dublajı eksik"` dahil), notun, işaretlediğin zaman ve rastgele bir oyuncu numarası. Hesap ya da bilgisayar
-  bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
+- Gönderilen: hangi replik, işaretin (`"dublajı eksik"` dahil), notun, işaretlediğin zaman ve rastgele bir oyuncu numarası; "Kullanıcı:" kutusuna
+  bir ad yazdıysan o da. Hesap ya da bilgisayar bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
 
 **Elle kurulum:** dublajı kurduktan sonra `TR_Mod\dosyalar` klasörünün içindeki `Build` klasörünü de oyunun klasörüne kopyala.
 Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
@@ -113,7 +117,7 @@ Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
 
 | Oyun sürümü (oyunda "Game version") | Steam yapı numarası | Uyumlu yayın |
 |---|---|---|
-| v1.0.29852 | 27327739 | 0.1.7 (deneme) |
+| v1.0.29852 | 27327739 | 0.1.8 (deneme) |
 
 ## Güvenlik
 

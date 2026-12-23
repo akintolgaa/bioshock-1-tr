@@ -7,7 +7,9 @@
 //   - Oyunun Esc menüsü açıkken sağda son dinlenen replikler: Türkçesini / İngilizcesini çal, [✓|×] durum düğmesi, Gönder.
 //     Tab ile fare listeye geçer; Tab / Esc oyunun menüsüne geri verir. Oyunu kendimiz DURDURMAYIZ (menüde zaten durur).
 //   - Ayrıntılı panel: duyulan replikler (ve spoiler uyarılı "Bütün replikler"), işaret koy/kaldır, isteğe bağlı sorun
-//     etiketi, yanlış okunan kelime, açıklama / çeviri önerisi.
+//     etiketi, yanlış okunan kelime, açıklama / çeviri önerisi; alt satırın başında isteğe bağlı ad ("Kullanıcı:").
+//   - Türkçe çalmayan replik, konuşmalı video ve harita sesi "dublajı eksik" diye işaretlenir.
+//   - Üç kip: dublaj / altyazı / kapalı; oyunun diline göre açılır, Esc menüsündeki anahtarla değişir.
 //
 // NASIL ÇALIŞIR:
 //   1) Oyunun Build\Final klasörüne DINPUT8.dll adıyla EKLENİR (oyunun hiçbir dosyası değişmez; silince iz kalmaz). Oyun onu
@@ -28,6 +30,7 @@
 #include <dxgi1_2.h>
 #include <cstdio>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <cstdarg>
 #include <string>
@@ -43,20 +46,28 @@
 #include "imgui_impl_dx11.h"
 
 static const wchar_t* INI_ADI = L"TurkceDublaj_GeriBildirim.ini";
-static const char* MOD_SURUM = "0.5";               // raporla gider (hangi mod sürümü gönderdi)
-static const char* OYUN = "bs1";                    // raporla gider (sunucu oyunları ayırır)
+static const char* MOD_SURUM = "0.8";               // raporla gider (hangi mod sürümü gönderdi)
+static const char* OYUN = "bs1";                    // raporla gider (sunucu oyunları ayırır; BS2 derlemesinde değişecek)
+static const char* STEAM_NO = "409710";             // oyunun Steam numarası: dil appmanifest_<no>.acf'den okunur (BS2 derlemesinde değişecek)
 
 // ── 0) ORTAK DURUM ───────────────────────────────────────────────────────────────────────────────────────────
 static HMODULE       g_ben;                         // bizim DLL
 static std::wstring  g_veri;                        // veri klasörü (sonda \); boşsa mod kapalı
-static bool          g_sina = false;                // sınama programı altında mı: ses çalınmaz, yalnız günlüğe yazılır
+static bool          g_sina = false;                // sınama programı (sina.exe) altında mı: ses çalınmaz, yalnız günlüğe yazılır
 static volatile LONG g_acik = 0;                    // pencere açık mı
-// MENÜDE FARE BİZDE: oyun menü imlecini Windows imlecinden değil farenin ham hareketinden kendisi hesaplıyor → oyunun
-// imleciyle bizim satırlara tıklanamaz, taklidi de her oyuncunun ayarında tutmaz. Çözüm: Esc menüsünde Tab → fare/klavye
-// bize geçer (oyun boş giriş görür, imleci donar), imleci biz çizeriz; Tab / Esc → oyunun menüsüne geri verilir.
+// MENÜDE FARE BİZDE: oyun menü imlecini Windows imlecinden değil farenin ham hareketinden kendisi hesaplıyor (ölçüldü:
+// aralarında yüzlerce piksel fark, oran tutarsız) → oyunun imleciyle bizim satırlara tıklanamaz, taklidi de her
+// oyuncunun ayarında tutmaz. Çözüm ayrıntılı panelin düzeneği: Esc menüsünde Tab → fare/klavye bize geçer (oyun boş
+// giriş görür, imleci donar), imleci biz çizeriz; Tab / Esc → oyunun menüsüne geri verilir.
 static volatile LONG g_menu_fare = 0, g_menu_fare_birak = 0;
 #define BIZDE (g_acik || g_menu_fare)               // giriş bizde mi (panel ya da menü katmanı)
 static HWND          g_pencere;                     // oyun penceresi
+// 32 bit süreçte 64 bitlik değer tek işlemde okunup yazılmaz (yırtılır) → yalnız bu ikisiyle
+static inline void an_yaz(volatile LONGLONG* x, ULONGLONG v) { InterlockedExchange64(x, (LONGLONG)v); }
+static inline ULONGLONG an_oku(volatile LONGLONG* x) { return (ULONGLONG)InterlockedCompareExchange64(x, 0, 0); }
+// "t, su'dan en çok ms önce mi": t başka iş parçacığında su'dan SONRA yazılmış olabilir
+static inline bool taze(ULONGLONG t, ULONGLONG su, ULONGLONG ms) { return t && (t >= su || su - t < ms); }
+static volatile LONGLONG g_tus_an = 0;               // son Esc / Start basılma anı (menü tespiti; an_yaz / an_oku)
 
 static std::wstring genis(const std::string& s) {   // UTF-8 → UTF-16
     int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
@@ -92,23 +103,31 @@ static void kuyrugu_yaz(bool bekleme = true) {      // bekleme=false: süreç ka
     if (!a.empty()) ekle(L"gunluk.txt", a);
 }
 
-// ── 1) VERİ: satır listesi (satirlar.tsv, ses paketiyle gelir) + kararlar ──────────────────────────────────────
-struct Surum { int no = 0; std::string dosya, engel, metin; bool secili = false; float sure = 0; };
+// ── 1) VERİ: satır listesi + kararlar ───────────────────────────────────────────────────────────────────
+struct Surum { int no = 0; std::string dosya, puan, tohum, engel, metin; bool uygun = false, secili = false; float sure = 0; };
 struct Satir {
-    std::string ses, konusan, en_wav, tr, en; int kurulu = 0;        // kurulu: oyundaki Türkçe sürüm (0 = yok)
+    std::string ses, konusan, en_wav, tr, en; int kurulu = 0;        // kurulu: şu an oyundaki Türkçe sürüm (0 = yok)
+    bool video = false;                             // 0.7: oynatılan konuşmalı VİDEO (satır listesinde yok, oyun açınca eklenir)
     std::vector<Surum> surumler;
 };
-struct Rapor {                                      // bir sürüm için oyuncunun hükmü
-    bool isaret = false, iyi = false;               // iyi: dinlendi, sorun yok diye gönderildi
-    std::set<std::string> etiket, kelime; std::string notu;
+struct Rapor {                                      // bir sürüm için oyuncunun hükmü (puan alanı eski kayıtlar okunsun diye durur, kullanılmaz)
+    bool onay = false, yeniden = false, yeniden_oto = false, isaret = false, iyi = false;   // iyi: dinlendi, sorun yok diye GÖNDERİLDİ (topluluk)
+    bool eksik = false;                             // EKSİK DUBLAJ (0.7): replik Türkçe çalmıyor, oyuncu "dublajı yapılsın" dedi (hep sürüm 0)
+    int puan = 0; std::set<std::string> etiket, kelime; std::string notu;
     bool sorunlu() const { return isaret || !etiket.empty() || !kelime.empty(); }
 };
-static SRWLOCK g_vk = SRWLOCK_INIT;                 // g_satir / g_dizin kilidi (kararlar yalnız çizim iş parçacığında)
+static SRWLOCK g_vk = SRWLOCK_INIT;                 // g_satir / g_dizin / g_harita_ozet kilidi (kararlar yalnız çizim iş parçacığında)
+struct HaritaOzet { std::string ses; int tr = 0; };
+struct OzetAnahtar { uint32_t boy; uint64_t h; bool operator==(const OzetAnahtar& o) const { return boy == o.boy && h == o.h; } };
+struct OzetKarma { size_t operator()(const OzetAnahtar& k) const { uint64_t x = k.h ^ ((uint64_t)k.boy * 0x9e3779b97f4a7c15ULL); return (size_t)(x ^ (x >> 32)); } };
 static std::vector<Satir> g_satir;
 static std::unordered_map<std::string, int> g_dizin; // küçük harfli ses adı → g_satir sırası
+static std::unordered_map<OzetAnahtar, HaritaOzet, OzetKarma> g_harita_ozet;   // (boy, fnv64_ornek) → haritaya gömülü ses adı
+static std::map<std::string, int> g_sec;            // ses → seçilen sürüm (kararlar)
 static std::map<std::string, Rapor> g_rapor;        // "ses|sürüm" → son rapor
 static FILETIME g_liste_zaman{};
 static volatile LONG g_liste_hazir = 0;
+static SRWLOCK g_vdk = SRWLOCK_INIT; static std::vector<Satir> g_video_satir, g_video_bekleyen;   // 0.7 video satırları (VİDEO SATIRI)
 
 static std::string kucuk(std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c += 32; return s; }
 static std::vector<std::string> bol(const std::string& s, char a) {
@@ -124,7 +143,7 @@ static void satir_sonu(std::string& l) { if (!l.empty() && l.back() == '\r') l.p
 static bool oku(const std::wstring& yol, std::string& ic, FILETIME* z = nullptr) {
     HANDLE h = CreateFileW(yol.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
-    DWORD n = GetFileSize(h, nullptr), y = 0; if (n == INVALID_FILE_SIZE || n > (256u << 20)) n = 0;   // hata / dev dosya: boş say (bellek ayıramayıp oyunu düşürmesin)
+    DWORD n = GetFileSize(h, nullptr), y = 0; if (n == INVALID_FILE_SIZE || n > (256u << 20)) n = 0;   // hata / dev dosya: boş say (bad_alloc çöküşü)
     ic.resize(n); if (n) ReadFile(h, &ic[0], n, &y, nullptr);
     if (z) GetFileTime(h, nullptr, nullptr, z);
     CloseHandle(h);
@@ -132,12 +151,13 @@ static bool oku(const std::wstring& yol, std::string& ic, FILETIME* z = nullptr)
     return y == n;
 }
 // satirlar.tsv: S⇥ses⇥konuşan⇥kurulu⇥en_wav⇥tr⇥en   ve ardından o sesin sürümleri
-//               V⇥sürüm⇥dosya⇥puan⇥tohum⇥uygun⇥engel⇥seçili⇥süre⇥okunan metin   (puan/tohum/uygun bu modda kullanılmaz)
-// en_wav / dosya: bir WAV yolu ya da "fsb:<oyuna göre banka yolu>#<alt ses sırası>" (bkz. 3a).
+//               V⇥sürüm⇥dosya⇥puan⇥tohum⇥uygun⇥engel⇥seçili⇥süre⇥okunan metin
+//               H⇥boy⇥fnv64_hex⇥ses_adi⇥tr
 static void liste_oku() {
     std::string ic; FILETIME z{};
     if (!oku(g_veri + L"satirlar.tsv", ic, &z)) { gunluk("satirlar.tsv okunamadi (hata %lu)", GetLastError()); return; }
     std::vector<Satir> s; std::unordered_map<std::string, int> d;
+    std::unordered_map<OzetAnahtar, HaritaOzet, OzetKarma> ho;
     for (std::string& l : bol(ic, '\n')) {
         satir_sonu(l);
         auto p = bol(l, '\t');
@@ -145,33 +165,51 @@ static void liste_oku() {
             Satir x; x.ses = p[1]; x.konusan = p[2]; x.kurulu = atoi(p[3].c_str()); x.en_wav = p[4]; x.tr = p[5]; x.en = p[6];
             d[kucuk(x.ses)] = (int)s.size(); s.push_back(x);
         } else if (p[0] == "V" && p.size() >= 10 && !s.empty()) {
-            Surum v; v.no = atoi(p[1].c_str()); v.dosya = p[2]; v.engel = p[6];
+            Surum v; v.no = atoi(p[1].c_str()); v.dosya = p[2]; v.puan = p[3]; v.tohum = p[4]; v.uygun = p[5] == "1"; v.engel = p[6];
             v.secili = p[7] == "1"; v.sure = (float)atof(p[8].c_str()); v.metin = p[9]; s.back().surumler.push_back(v);
+        } else if (p[0] == "H" && p.size() >= 5) {
+            uint32_t boy = (uint32_t)strtoul(p[1].c_str(), nullptr, 10);
+            uint64_t hh = strtoull(p[2].c_str(), nullptr, 16);
+            if (boy && !p[3].empty()) ho[{boy, hh}] = {p[3], atoi(p[4].c_str())};
         }
     }
-    size_t n = s.size();
-    AcquireSRWLockExclusive(&g_vk); g_satir.swap(s); g_dizin.swap(d); g_liste_zaman = z; ReleaseSRWLockExclusive(&g_vk);
-    gunluk("satir listesi: %u ses", (unsigned)n);
+    size_t n = s.size(), hn = ho.size();
+    AcquireSRWLockExclusive(&g_vk);
+    // 0.7: oyunda açılmış video satırları liste yenilenince kaybolmasın. g_vk ALTINDA birleşir (kilit sırası g_vk →
+    // g_vdk, video_satirlarini_ekle ile aynı): arada eklenen video satırı takasla silinemez
+    AcquireSRWLockShared(&g_vdk);
+    for (auto& x : g_video_satir) if (!d.count(kucuk(x.ses))) { d[kucuk(x.ses)] = (int)s.size(); s.push_back(x); }
+    ReleaseSRWLockShared(&g_vdk);
+    g_satir.swap(s); g_dizin.swap(d); g_harita_ozet.swap(ho); g_liste_zaman = z; ReleaseSRWLockExclusive(&g_vk);
+    gunluk("satir listesi: %u ses, %u harita ozeti", (unsigned)n, (unsigned)hn);
 }
-static void liste_degistiyse_oku() {                // pencere açılırken: liste dışarıda yenilendiyse tazele
+static void liste_degistiyse_oku() {                // pencere açılırken: liste dışarıda yenilendiyse (yeni sürüm vb.) tazele
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (GetFileAttributesExW((g_veri + L"satirlar.tsv").c_str(), GetFileExInfoStandard, &a) && CompareFileTime(&a.ftLastWriteTime, &g_liste_zaman)) liste_oku();
 }
-// kararlar.tsv: zaman⇥ses⇥tür⇥sürüm⇥etiketler(|)⇥kelimeler(|)⇥not⇥puan — yalnız eklenir, SON satır geçerli.
-// tür: isaret / isaret_geri (işaret tuşu ya da [✓|×] düğmesi) · rapor (etiket+kelime+notun TAM hali)
-//      · iyi (dinlendi, işaretlenmedi → "Gönder"de yazılır). Son sütun (puan) biçim uyumu için hep 0.
+// kararlar.tsv: zaman⇥ses⇥tür⇥sürüm⇥etiketler(|)⇥kelimeler(|)⇥not⇥puan — yalnız eklenir, SON satır geçerli. tür: sec /
+// sec_geri · rapor (etiket+kelime+notun TAM hali) · onay / onay_geri · yeniden_uret / yeniden_uret_geri isaret /
+// isaret_geri (Tab ya da [✓|×] düğmesi) · iyi eksik / eksik_geri (0.7: Türkçe çalmayan replikte Tab ya da "Dublajı
+// eksik" düğmesi
 static std::string anahtar(const std::string& ses, int surum) { return kucuk(ses) + "|" + std::to_string(surum); }
 static void karar_uygula(const std::vector<std::string>& p) {
     if (p.size() < 4) return;
     const std::string &ses = p[1], &tur = p[2]; int v = atoi(p[3].c_str());
-    if (tur != "isaret" && tur != "isaret_geri" && tur != "iyi" && tur != "rapor") return;   // başka türleri bu mod yazmaz
+    if (tur == "sec") { g_sec[kucuk(ses)] = v; return; }
+    if (tur == "sec_geri") { g_sec.erase(kucuk(ses)); return; }
     Rapor& r = g_rapor[anahtar(ses, v)];
+    if (tur == "onay" || tur == "onay_geri") { r.onay = tur == "onay"; return; }
+    if (tur == "yeniden_uret" || tur == "yeniden_uret_geri") { r.yeniden = tur == "yeniden_uret"; r.yeniden_oto = r.yeniden && p.size() > 4 && p[4] == "otomatik"; return; }
     if (tur == "isaret" || tur == "isaret_geri") { r.isaret = tur == "isaret"; if (r.isaret) r.iyi = false; return; }
     if (tur == "iyi") { r.iyi = true; return; }
-    r.etiket.clear(); r.kelime.clear(); r.notu.clear();                     // rapor
-    if (p.size() > 4) for (auto& e : bol(p[4], '|')) if (!e.empty()) r.etiket.insert(e);
-    if (p.size() > 5) for (auto& e : bol(p[5], '|')) if (!e.empty()) r.kelime.insert(e);
-    if (p.size() > 6) r.notu = p[6];
+    if (tur == "eksik" || tur == "eksik_geri") { r.eksik = tur == "eksik"; return; }
+    if (tur == "rapor") {
+        r.etiket.clear(); r.kelime.clear(); r.notu.clear(); r.puan = 0;
+        if (p.size() > 4) for (auto& e : bol(p[4], '|')) if (!e.empty()) r.etiket.insert(e);
+        if (p.size() > 5) for (auto& e : bol(p[5], '|')) if (!e.empty()) r.kelime.insert(e);
+        if (p.size() > 6) r.notu = p[6];
+        if (p.size() > 7) r.puan = std::max(0, std::min(5, atoi(p[7].c_str())));
+    }
 }
 static void kararlar_oku() {
     std::string ic; if (!oku(g_veri + L"kararlar.tsv", ic)) return;
@@ -179,38 +217,196 @@ static void kararlar_oku() {
     for (std::string& l : bol(ic, '\n')) { satir_sonu(l); auto p = bol(l, '\t'); if (p.size() >= 4) { karar_uygula(p); n++; } }
     gunluk("onceki kararlar: %d", n);
 }
-static int etkin_surum(const Satir& s) {            // listede "seçili" işaretli sürüm (0 = Türkçe sürüm yok)
+// Paketteki (kurulu) sürümden farklıysa modül sesi o an kendi WAV'ından verir → toplu FSB kurulumu beklenmez, seçim bir
+// sonraki çalışta duyulur.
+struct Canli { int no; std::string dosya; unsigned ms; };
+static SRWLOCK g_cnk = SRWLOCK_INIT; static std::unordered_map<std::string, Canli> g_canli;
+static int etkin_surum(const Satir& s) {
+    auto i = g_sec.find(kucuk(s.ses)); if (i != g_sec.end()) return i->second;
     for (auto& v : s.surumler) if (v.secili) return v.no;
     return 0;
 }
 static const Surum* surum_bul(const Satir& s, int no) { for (auto& v : s.surumler) if (v.no == no) return &v; return nullptr; }
-static int oyundaki(const Satir& s) { return s.kurulu; }     // oyunda duyulan sürüm: kurulu ses paketindeki
+// OYUNDA DUYULAN SÜRÜM: kurulu paketteki sürüm
+static int oyundaki(const Satir& s) {
+    auto i = g_sec.find(kucuk(s.ses)); if (i == g_sec.end()) return s.kurulu;
+    auto v = surum_bul(s, i->second); return v && !v->dosya.empty() ? i->second : s.kurulu;
+}
+static void canli_guncelle() {                      // çağıran g_satir'ı okuyabilir durumda olmalı (g_vk ya da tek iş parçacığı)
+    std::unordered_map<std::string, Canli> y;
+    for (auto& s : g_satir) { int e = oyundaki(s); if (!e || e == s.kurulu) continue; auto v = surum_bul(s, e); if (v && !v->dosya.empty()) y[kucuk(s.ses)] = {e, v->dosya, (unsigned)(v->sure * 1000)}; }
+    size_t n = y.size(); AcquireSRWLockExclusive(&g_cnk); g_canli.swap(y); ReleaseSRWLockExclusive(&g_cnk);
+    static size_t onceki = (size_t)-1; if (n != onceki) { onceki = n; gunluk("canli verilecek ses: %u", (unsigned)n); }
+}
 static std::string g_durum;                         // pencerenin altındaki durum satırı
-static bool karar_yaz(const std::string& ses, const char* tur, int surum, const std::string& et = "", const std::string& ke = "", std::string notu = "") {
+static bool karar_yaz(const std::string& ses, const char* tur, int surum, const std::string& et = "", const std::string& ke = "", std::string notu = "", int puan = 0) {
     for (char& c : notu) if (c == '\t' || c == '\n' || c == '\r') c = ' ';
     char d[40]; damga(d); d[19] = 0;
-    std::string s = std::string(d) + "\t" + ses + "\t" + tur + "\t" + std::to_string(surum) + "\t" + et + "\t" + ke + "\t" + notu + "\t0";
+    std::string s = std::string(d) + "\t" + ses + "\t" + tur + "\t" + std::to_string(surum) + "\t" + et + "\t" + ke + "\t" + notu + "\t" + std::to_string(puan);
     if (!ekle(L"kararlar.tsv", s + "\n")) { g_durum = "KAYDEDİLEMEDİ: kararlar.tsv yazılamıyor"; gunluk("HATA karar yazilamadi"); return false; }
-    karar_uygula(bol(s, '\t')); return true;
+    karar_uygula(bol(s, '\t')); if (!strncmp(tur, "sec", 3)) canli_guncelle(); return true;
 }
 
 // ── 2) ÇALAN SESLER (FMOD) ────────────────────────────────────────────────────────────────────────────────────
 // FMOD Ex'in C++ üye fonksiyonları __stdcall'dur (bezeli adda "QAG"): ilk parametre nesnenin kendisi → düz C gibi kancalanır.
 typedef int (__stdcall *FnPlay)(void* sistem, int kanal, void* ses, bool bekle, void** cikis);
 typedef int (__stdcall *FnAd)(void* ses, char* ad, int boy);
+typedef int (__stdcall *FnUst)(void* ses, void** ust);
 typedef int (__stdcall *FnBoy)(void* ses, unsigned* boy, unsigned birim);
 static void* g_sistem = nullptr;                    // oyunun FMOD sistemi (ilk playSound'dan)
-static FnPlay a_play; static FnAd f_ad; static FnBoy f_boy;
-struct Calan { std::string ses; ULONGLONG an; int kez; unsigned ms; };   // ms: sesin uzunluğu (işaret tuşu: hâlâ çalıyor mu)
+static FnPlay a_play; static FnAd f_ad; static FnUst f_ust; static FnBoy f_boy;
+struct Calan {
+    std::string ses;
+    ULONGLONG an = 0;
+    int kez = 1;
+    unsigned ms = 0;
+    int tr = 1;                 // tr: Türkçe bankadan mı çaldı (0 = başka dilin bankası)
+    void* kanal = nullptr;      // FMOD Channel* tutamacı (video için nullptr)
+    ULONGLONG dur_bas = 0;      // kanal şu an duraklatıldıysa başlangıç anı (0 = akıyor)
+    ULONGLONG dur_toplam = 0;   // bu çalmada biriken toplam duraklatma süresi (ms)
+};
 static SRWLOCK g_ck = SRWLOCK_INIT;
 static std::deque<Calan> g_calan;                   // en yeni başta; aynı ses tekrar çalınca başa taşınır
-static std::set<std::string> g_diger;               // listede olmayan sesler: her biri günlüğe bir kez
+static std::set<std::string> g_diger;               // listede olmayan sesler: her biri günlüğe bir kez (yol doğrulaması)
 static volatile LONG g_play_say = 0;
+  // oyunun son açtığı harita dosyası (7b; tespitler de kullanır)
 
-static void calan_kaydet(void* ses) {
-    char ad[256] = ""; unsigned ms = 0;
+static SRWLOCK g_bk = SRWLOCK_INIT;   // bellekten açılan ses → uzunluk (ms)
+static std::unordered_map<void*, OzetAnahtar> g_bellek_ozet;   // bellekten açılan ses → (boy, fnv64_ornek)
+static volatile LONG g_bellek_say = 0, g_harita_taninan_say = 0;
+static uint64_t fnv64_ornek(const uint8_t* b, size_t n) {
+    uint64_t h = 0xcbf29ce484222325ULL;
+    auto adim = [&](const uint8_t* p, size_t k) { for (size_t i = 0; i < k; i++) h = (h ^ p[i]) * 0x100000001b3ULL; };
+    if (n <= 768) { adim(b, n); return h; }
+    adim(b, 256); adim(b + (n - 256) / 2, 256); adim(b + (n - 256), 256); return h;
+}
+static bool bellek_ozet_hesapla(const char* ad, unsigned kip, void* ek, OzetAnahtar* cikis) {
+    if (!(kip & 0x10000800) || !ad || !ek) return false;
+    const unsigned* e = (const unsigned*)ek;
+    if (e[0] < 8) return false;
+    unsigned boy = e[1];
+    if (!boy || boy > (64u << 20)) return false;
+    cikis->boy = boy;
+    cikis->h = fnv64_ornek((const uint8_t*)ad, boy);
+    return true;
+}
+static void bellek_ozet_kaydet(void* ses, const OzetAnahtar* oz) {
+    if (!ses) return;
+    AcquireSRWLockExclusive(&g_bk);
+    if (!oz) g_bellek_ozet.erase(ses);
+    else { if (g_bellek_ozet.size() > 20000) g_bellek_ozet.clear(); g_bellek_ozet[ses] = *oz; }
+    ReleaseSRWLockExclusive(&g_bk);
+}
+static bool bellek_ad_bul(void* ses, std::string& ad_cikis, int* tr_cikis = nullptr) {
+    OzetAnahtar oz{}; bool var = false;
+    AcquireSRWLockShared(&g_bk);
+    auto i = g_bellek_ozet.find(ses);
+    if (i != g_bellek_ozet.end()) { oz = i->second; var = true; }
+    ReleaseSRWLockShared(&g_bk);
+    if (!var) return false;
+    AcquireSRWLockShared(&g_vk);
+    auto j = g_harita_ozet.find(oz);
+    bool ok = j != g_harita_ozet.end();
+    if (ok) { ad_cikis = j->second.ses; if (tr_cikis) *tr_cikis = j->second.tr; }
+    ReleaseSRWLockShared(&g_vk);
+    return ok;
+}
+static Calan son_calan() {                           // en yeni GERÇEK ses: '#' tespit satırları (harita sesi/video/kesildi) atlanır.
+    AcquireSRWLockShared(&g_ck); Calan c{"", 0, 0, 0};
+    for (auto& x : g_calan) if (x.ses.empty() || x.ses[0] != '#') { c = x; break; }
+    ReleaseSRWLockShared(&g_ck); return c;
+}
+
+// SES BANKASININ DİLİ. Oyun her konuşmayı createStream ile bankasından açar. Türkçe dublaj yalnız İtalyanca bankalarda
+// (.ita_fsb); oyun başka dilde açıldıysa (Korece yuva = Türkçe altyazı + İngilizce ses) konuşma düz .fsb'den gelir →
+// Türkçe DEĞİL.
+static SRWLOCK g_bdk = SRWLOCK_INIT; static std::unordered_map<void*, char> g_banka_dili;      // akış sesi → 1 Türkçe banka, 0 başka
+static void banka_kaydet(void* ses, const char* ad, unsigned kip) {
+    if (!ses || !ad || (kip & 0x11000800)) return;                // bellekten açılış / geniş karakterli yol: dil bilinmez
+    size_t n = strlen(ad); int dil = -1;
+    if (n >= 8 && !_stricmp(ad + n - 8, ".ita_fsb")) dil = 1; else if (n >= 4 && !_stricmp(ad + n - 4, ".fsb")) dil = 0;
+    AcquireSRWLockExclusive(&g_bdk);
+    if (dil < 0) g_banka_dili.erase(ses); else { if (g_banka_dili.size() > 4000) g_banka_dili.clear(); g_banka_dili[ses] = (char)dil; }
+    ReleaseSRWLockExclusive(&g_bdk);
+}
+static int banka_turkce(void* ses) {                 // bilinmiyorsa 1 (eski davranış: Türkçe say)
+    AcquireSRWLockShared(&g_bdk); auto i = g_banka_dili.find(ses); int t = i == g_banka_dili.end() ? 1 : i->second; ReleaseSRWLockShared(&g_bdk); return t;
+}
+
+// Türkçe yama iki dil yuvasını kullanır; oyunun dili Steam kaydından okunur (kip_belirle, aşağıda 8): DUBLAJ  (italian
+// = Türkçe ses + Türkçe altyazı): ses ve metin değerlendirilir, kayıt oyunda çalan ses sürümüyle (1+). ALTYAZI (koreana
+// = Türkçe altyazı + İngilizce ses): değerlendirilen ALTYAZI METNİ; kayıtlar SÜRÜM 0 ile yazılır (sunucuda "ses sürümü
+// yok, metin değerlendirmesi"). Tab altyazıyı işaretler, listede ▶ / "ses n/m" yok, panelde tek "Altyazı" kartı. KAPALI
+// (başka dil: yama yok): mod görünmez, kaydetmez, göndermez. Kancalar yine kurulur; Esc menüsünde tek soluk satır +
+// anahtar. BILINMIYOR (dil okunamadı: Steam dışı kurulum): anahtar Dublaj'ı gösterir ama oyuncu dokunana kadar SATIR
+// SATIR karar: konuşma Türkçe bankadan (.ita_fsb) çaldıysa dublaj, düz .fsb'den çaldıysa altyazı gibi (Calan.tr).
+// TESPİT YALNIZ BAŞLANGIÇ KONUMU: oyuncu anahtarla değiştirir (6d kip_anahtari). Seçim o anki dille birlikte
+// <veri>\kip.txt'ye yazılır: "altyazi⇥koreana". Açılışta dosyadaki dil şimdiki dille aynıysa dosyadaki kip geçerli;
+// farklıysa (oyuncu Steam dilini değiştirmiş) dosya yok sayılır, tespit geçerli.
+enum { KIP_DUBLAJ, KIP_ALTYAZI, KIP_KAPALI, KIP_BILINMIYOR };
+static const char* KIP_ADI[] = {"dublaj", "altyazi", "kapali", "bilinmiyor"};      // günlük + kip.txt
+static volatile LONG g_kip = KIP_DUBLAJ;             // kur() belirler; sonra yalnız çizim iş parçacığı değiştirir (yardımcı iş parçacığı okur)
+static std::string g_dil;                            // Steam kaydındaki oyun dili ("italian", "koreana", …); boş = okunamadı
+static bool altyazi_kipi(int tr) { return g_kip == KIP_ALTYAZI || (g_kip == KIP_BILINMIYOR && !tr); }   // tr'li çalış altyazı olarak mı değerlendirilir
+static bool gorunum_altyazi() {                      // başlık / açılış yazısı hangi kipin: BILINMIYOR'da en son duyulan repliğe göre
+    return g_kip == KIP_ALTYAZI || (g_kip == KIP_BILINMIYOR && !son_calan().tr);
+}
+static bool satir_altyazi(const Satir& s) {          // elde yalnız replik varsa (panel): BILINMIYOR'da son çalışına bakılır; hiç çalmadıysa dublaj
+    if (g_kip != KIP_BILINMIYOR) return g_kip == KIP_ALTYAZI;
+    int tr = 1; AcquireSRWLockShared(&g_ck);
+    for (auto& x : g_calan) if (!_stricmp(x.ses.c_str(), s.ses.c_str())) { tr = x.tr; break; }
+    ReleaseSRWLockShared(&g_ck); return !tr;
+}
+// EKSİK DUBLAJ (0.7) yardımcıları. ALTYAZISIZ: listede metni olmayan konuşma (paket, bankadaki altyazısız vo_ seslerini de metinsiz
+// satır olarak yazar). DUBLAJ YOK: dublaj değerlendirmesinde oyunda Türkçe sürüm yok → ses değerlendirilemez ama "eksik" bildirilir,
+// altyazısı sürüm 0 kaydıyla değerlendirilir. Çağıran g_satir'ı okuyabilir durumda olmalı.
+static bool altyazisiz(const Satir& s) { return !s.video && s.tr.empty() && s.en.empty(); }
+static int son_tr(const Satir& s) {                  // bu replik en son Türkçe bankadan mı çaldı (hiç çalmadıysa 1)
+    int tr = 1; AcquireSRWLockShared(&g_ck);
+    for (auto& x : g_calan) if (!_stricmp(x.ses.c_str(), s.ses.c_str())) { tr = x.tr; break; }
+    ReleaseSRWLockShared(&g_ck); return tr;
+}
+// TEK ÖLÇÜT: dublaj değerlendirmesinde ya Türkçe sürüm kurulu değil ya da en son Türkçe bankadan çalmadı.
+static bool dublaj_yok(const Satir& s) { return !satir_altyazi(s) && (!oyundaki(s) || !son_tr(s)); }
+// EKSİK SATIRI: Türkçesi yok sayılmayacak satır. Video ve altyazısız konuşma HER kipte; öbürleri dublaj kipinde Türkçe
+// çalmıyorsa.
+static bool eksik_satiri(const Satir& s) { return s.video || altyazisiz(s) || dublaj_yok(s); }
+static bool eksik_mi(const std::string& ses) { auto q = g_rapor.find(anahtar(ses, 0)); return q != g_rapor.end() && q->second.eksik; }
+static bool ad_bos(const char* ad) { return !ad || !ad[0] || !strcmp(ad, "(null)"); }
+static void kanal_ayir(void* ch) {
+    if (!ch) return;
+    ULONGLONG su = GetTickCount64();
+    AcquireSRWLockExclusive(&g_ck);
+    for (auto& x : g_calan) if (x.kanal == ch) {
+        if (x.dur_bas) { if (su > x.dur_bas) x.dur_toplam += su - x.dur_bas; x.dur_bas = 0; }
+        x.kanal = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_ck);
+}
+static void kanal_dur_guncelle(void* ch, bool dur) {
+    if (!ch) return;
+    ULONGLONG su = GetTickCount64();
+    AcquireSRWLockExclusive(&g_ck);
+    for (auto& x : g_calan) if (x.kanal == ch) {
+        if (dur) { if (!x.dur_bas) x.dur_bas = su; }
+        else if (x.dur_bas) { if (su > x.dur_bas) x.dur_toplam += su - x.dur_bas; x.dur_bas = 0; }
+        break;
+    }
+    ReleaseSRWLockExclusive(&g_ck);
+}
+static void calan_kaydet(void* ses, void* boy_ses, int sonuc, int canli, void* kanal, bool bekle) {
+    char ad[256] = "", ust_ad[256] = ""; void* ust = nullptr; unsigned ms = 0;
     if (!f_ad || f_ad(ses, ad, sizeof ad)) ad[0] = 0;
     ad[255] = 0;
+    int harita_tr = -1;
+    if (ad_bos(ad)) {
+        ad[0] = 0;
+        std::string had;
+        if (bellek_ad_bul(ses, had, &harita_tr)) {
+            _snprintf(ad, sizeof ad - 1, "%s", had.c_str()); ad[255] = 0;
+            if (InterlockedIncrement(&g_harita_taninan_say) <= 80) gunluk("harita sesi tanindi: %s (tr %d)", ad, harita_tr);
+        }
+    }
     if (!ad[0]) return;
     AcquireSRWLockShared(&g_vk); bool bizde = g_dizin.count(kucuk(ad)) != 0; ReleaseSRWLockShared(&g_vk);
     if (!bizde && _strnicmp(ad, "vo_", 3)) {        // efekt/müzik: pencereye girmez, adı bir kez günlüğe
@@ -218,15 +414,18 @@ static void calan_kaydet(void* ses) {
         if (yeni) gunluk("baska ses: %s", ad);
         return;
     }
-    if (f_boy) f_boy(ses, &ms, 1 /*FMOD_TIMEUNIT_MS*/);
+    if (f_ust && !f_ust(ses, &ust) && ust) f_ad(ust, ust_ad, sizeof ust_ad);
+    int tr = harita_tr >= 0 ? harita_tr : banka_turkce(ust ? ust : ses);   // konuşmanın açıldığı banka / harita Türkçe mi
+    if (f_boy) f_boy(boy_ses ? boy_ses : ses, &ms, 1 /*FMOD_TIMEUNIT_MS*/);
     AcquireSRWLockExclusive(&g_ck);
     int kez = 1;
     for (auto i = g_calan.begin(); i != g_calan.end(); ++i) if (!_stricmp(i->ses.c_str(), ad)) { kez = i->kez + 1; g_calan.erase(i); break; }
-    g_calan.push_front({ad, GetTickCount64(), kez, ms}); if (g_calan.size() > 200) g_calan.pop_back();
+    ULONGLONG su = GetTickCount64();
+    g_calan.push_front({ad, su, kez, ms, canli ? 1 : tr, kanal, (kanal && bekle) ? su : 0, 0}); if (g_calan.size() > 200) g_calan.pop_back();
     ReleaseSRWLockExclusive(&g_ck);
 }
-// FMOD_LOWMEM (0x08000000): oyun sesleri "az bellek" kipinde açıyor; o kipte FMOD ses adlarını ATIYOR, getName "(null)" dönüyor.
-// Bayrağı yalnız AKIŞLARDAN (createStream: konuşma/müzik) kaldırırız; efektler aynı kalır.
+// FMOD_LOWMEM (0x08000000): oyun sesleri "az bellek" kipinde açıyor; o kipte FMOD ses adlarını ATIYOR, getName "(null)"
+// dönüyor. Bayrağı yalnız .fsb AKIŞLARINDAN (createStream: konuşma/müzik) kaldırırız; efektler aynı kalır.
 typedef int (__stdcall *FnAc)(void* sistem, const char* ad, unsigned kip, void* ek, void** cikis);
 static FnAc a_akis, a_ses; static volatile LONG g_ac_say = 0;
 static void ac_gunluk(const char* ne, const char* ad, unsigned kip, int r) {   // ilk 60 açılış günlüğe (ad yalnız dosya adıysa)
@@ -234,59 +433,152 @@ static void ac_gunluk(const char* ne, const char* ad, unsigned kip, int r) {   /
     gunluk("%s: kip 0x%08x sonuc %d ad %s", ne, kip, r, !ad ? "(yok)" : (kip & 0x10000800) ? "(bellekten)" : ad);   // OPENMEMORY | OPENMEMORY_POINT
 }
 static int __stdcall k_akis(void* s, const char* ad, unsigned kip, void* ek, void** c) {
+    OzetAnahtar oz{}; bool oz_ok = false;
+    if (kip & 0x10000800) __try { oz_ok = bellek_ozet_hesapla(ad, kip, ek, &oz); } __except (EXCEPTION_EXECUTE_HANDLER) { oz_ok = false; }
     int r = a_akis(s, ad, kip & ~0x08000000u, ek, c);
-    __try { ac_gunluk("akis", ad, kip, r); } __except (EXCEPTION_EXECUTE_HANDLER) {} return r;
+    __try { ac_gunluk("akis", ad, kip, r); if (!r && c && *c) { banka_kaydet(*c, ad, kip); bellek_ozet_kaydet(*c, oz_ok ? &oz : nullptr); } } __except (EXCEPTION_EXECUTE_HANDLER) {} return r;
 }
 static int __stdcall k_ses(void* s, const char* ad, unsigned kip, void* ek, void** c) {
+    OzetAnahtar oz{}; bool oz_ok = false;
+    if (kip & 0x10000800) __try { oz_ok = bellek_ozet_hesapla(ad, kip, ek, &oz); } __except (EXCEPTION_EXECUTE_HANDLER) { oz_ok = false; }
     unsigned k = (kip & 0x80) ? kip & ~0x08000000u : kip;          // 0x80 = FMOD_CREATESTREAM
     int r = a_ses(s, ad, k, ek, c);
-    __try { if (kip & 0x80) ac_gunluk("ses(akis)", ad, kip, r); } __except (EXCEPTION_EXECUTE_HANDLER) {} return r;
+    __try { if (kip & 0x80) ac_gunluk("ses(akis)", ad, kip, r); if (!r && c && *c) { bellek_ozet_kaydet(*c, oz_ok ? &oz : nullptr); if (kip & 0x80) banka_kaydet(*c, ad, kip); } } __except (EXCEPTION_EXECUTE_HANDLER) {} return r;
 }
-typedef int (__stdcall *FnBirak)(void* ses); typedef int (__stdcall *FnCaliyor)(void* kanal, bool* c);
-static FnBirak f_birak; static FnCaliyor f_caliyor;
-// MENÜ İŞARETİ: Esc menüsü açılınca oyun o an çalan BÜTÜN ses kanallarını Channel::setPaused(true) ile duraklatır, menüden
-// çıkınca setPaused(false) ile açar. Oyun her yeni sesi FMOD'un olağan deseniyle çalar (duraklatılmış başlat → setPaused(false));
-// bu yüzden SAYI değil, oyunun kendisinin şu an duraklattığı kanal KÜMESİ tutulur: true ekler, false çıkarır, playSound'un
-// döndürdüğü (yeniden kullanılan) kanal çıkarılır. Odak kaybında ve ara sahne başında da oyun aynısını yapar → menü kuralında
-// ayrıca Esc / Start basılmış olması aranır (bkz. kare()).
+typedef int (__stdcall *FnBirak)(void* ses); typedef int (__stdcall *FnKip)(void* ses, unsigned* kip); typedef int (__stdcall *FnCaliyor)(void* kanal, bool* c);
+static FnBirak f_birak; static FnKip f_kip; static FnCaliyor f_caliyor;
+static bool canli_bul(void* ses, Canli* y) {        // bu FMOD sesinin yerine verilecek Türkçe sürüm var mı
+    char ad[256] = ""; if (!f_ad || f_ad(ses, ad, sizeof ad)) ad[0] = 0; ad[255] = 0;
+    if (ad_bos(ad)) { std::string had; if (!bellek_ad_bul(ses, had)) return false; _snprintf(ad, sizeof ad - 1, "%s", had.c_str()); ad[255] = 0; }
+    AcquireSRWLockShared(&g_cnk); auto i = g_canli.find(kucuk(ad)); bool v = i != g_canli.end(); if (v) *y = i->second; ReleaseSRWLockShared(&g_cnk); return v;
+}
+static void* canli_ac(void* sistem, void* ses, int* no) {
+    Canli y; if (!a_akis || !f_birak || !f_kip || !f_caliyor || !canli_bul(ses, &y)) return nullptr;
+    unsigned kip = 0; f_kip(ses, &kip);             // aynı 2B/3B + uzaklık kuralı: telsiz/konum davranışı oyunun asıl sesindeki gibi
+    kip = (kip & (0x7 | 0x18 | 0x60 | 0x7C0000 | 0x44000000)); void* yeni = nullptr;
+    int r = a_akis(sistem, y.dosya.c_str(), kip, nullptr, &yeni);
+    if (r || !yeni) { gunluk("canli ses acilamadi (%d): %s", r, y.dosya.c_str()); return nullptr; }
+    *no = y.no; return yeni;
+}
+static SRWLOCK g_slk = SRWLOCK_INIT; static std::vector<std::pair<void*, void*>> g_saklanan;   // (bizim ses, kanal): kanal bitince bırakılır
+static void canli_sakla(void* ses, void* kanal) {
+    AcquireSRWLockExclusive(&g_slk);
+    for (size_t i = 0; i < g_saklanan.size();) { bool c = false; if (f_caliyor(g_saklanan[i].second, &c) || !c) { f_birak(g_saklanan[i].first); g_saklanan.erase(g_saklanan.begin() + i); } else i++; }
+    g_saklanan.push_back({ses, kanal}); ReleaseSRWLockExclusive(&g_slk);
+}
+// MENÜ İŞARETİ: Esc menüsü açılınca oyun o an çalan BÜTÜN ses kanallarını Channel::setPaused(true) ile duraklatır (7-13
+// kanal), menüden çıkınca setPaused(false) ile açar. Oyun her yeni sesi FMOD'un olağan deseniyle çalar (duraklatılmış
+// başlat → setPaused(false)); bu yüzden SAYI değil, oyunun kendisinin şu an duraklattığı kanal KÜMESİ tutulur: true
+// ekler, false çıkarır, playSound'un döndürdüğü (yeniden kullanılan) kanal çıkarılır. Odak kaybında da oyun aynısını
+// yapar → menü kuralında "oyun önde" şartı ayrıca aranır.
 typedef int (__stdcall *FnKanalDur)(void* kanal, bool dur);
 static FnKanalDur a_kanal_dur; static SRWLOCK g_dk = SRWLOCK_INIT; static std::set<void*> g_duraklatilan; static volatile LONG g_dur_adet = 0;
 static void dur_kumesi(void* k, bool d) {
     AcquireSRWLockExclusive(&g_dk); if (d) g_duraklatilan.insert(k); else g_duraklatilan.erase(k); LONG n = (LONG)g_duraklatilan.size(); ReleaseSRWLockExclusive(&g_dk);
     InterlockedExchange(&g_dur_adet, n);
 }
-static int __stdcall k_kanal_dur(void* k, bool d) { int r = a_kanal_dur(k, d); if (!r && k) dur_kumesi(k, d); return r; }
+static int __stdcall k_kanal_dur(void* k, bool d) {
+    int r = a_kanal_dur(k, d);
+    if (!r && k) { dur_kumesi(k, d); __try { kanal_dur_guncelle(k, d); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
+    return r;
+}
 static void ses_teshis_adimi() {                    // yardımcı iş parçacığı: duraklatılmış kanal sayısı değişince (500 ms'de bir bakar) yaz
     static ULONGLONG t = 0; static LONG son = 0; ULONGLONG su = GetTickCount64(); if (su - t < 500) return; t = su;
-    // Oyun duraklatılmış bir kanalı setPaused(false) demeden durdurup bırakırsa (menüden kayıt yükleme / ana menüye dönüş) tutamaç
-    // kümede kalır, sayı sıfırlanmaz, menü açık sanılır. FMOD geçersiz tutamaçta hata döner → o tutamaç kümeden ayıklanır.
+    // Oyun duraklatılmış bir kanalı setPaused(false) demeden durdurup bırakırsa (menüden kayıt yükleme / ana menüye
+    // dönüş) tutamaç kümede kalır, sayı sıfırlanmaz, menü takılı sanılır. FMOD geçersiz tutamaçta hata döner → ayıkla.
     if (g_dur_adet > 0 && f_caliyor) {
         std::vector<void*> k; AcquireSRWLockShared(&g_dk); k.assign(g_duraklatilan.begin(), g_duraklatilan.end()); ReleaseSRWLockShared(&g_dk);
         for (void* x : k) { bool c = false; if (f_caliyor(x, &c)) dur_kumesi(x, false); }
     }
     LONG n = g_dur_adet; if (n != son) { gunluk("oyunun duraklattigi ses kanali: %ld", n); son = n; }
 }
+typedef int (__stdcall *FnKonum)(void* kanal, unsigned* konum, unsigned birim);
+static FnKonum f_konum; typedef int (__stdcall *FnOyunStop)(void* kanal); static FnOyunStop a_oyun_stop;
+struct KanalBilgi { std::string ad; unsigned ms = 0; };
+
+// (2) VİDEO: BinkSetSoundTrack(adet, izler) BinkOpen'dan ÖNCE çağrılır (BINKSNDTRACK 0x4000 bayrağıyla açılırsa o izler
+// çalar)
+typedef void (__stdcall *FnBinkIz)(unsigned adet, unsigned* izler); typedef void* (__stdcall *FnBinkAc)(const char* ad, unsigned bayrak);
+static FnBinkIz a_bink_iz; static FnBinkAc a_bink_ac; static unsigned g_bink_izler[8], g_bink_adet = 0;
+static void bink_iz_al(unsigned adet, unsigned* izler) { g_bink_adet = adet < 8 ? adet : 8; for (unsigned i = 0; i < g_bink_adet; i++) g_bink_izler[i] = izler ? izler[i] : 0; }
+static void __stdcall k_bink_iz(unsigned adet, unsigned* izler) { __try { bink_iz_al(adet, izler); } __except (EXCEPTION_EXECUTE_HANDLER) {} a_bink_iz(adet, izler); }
+// VİDEO SATIRI. Oyun KONUŞMALI bir video açınca (dosyanın başlığında 2+ ses izi = dil izleri; Videonun altyazısı yok
+// (oyunun kendisinde de yok). Satır oyun iş parçacığında BEKLEYENE yazılır, çizim iş parçacığı g_satir'a ekler
+// (video_satirlarini_ekle); liste yeniden okununca da (liste_oku) korunur.
+static void video_satiri(const char* yol, const char* ad) {
+    unsigned char b[64] = {}; DWORD y = 0;
+    HANDLE h = CreateFileA(yol, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    ReadFile(h, b, sizeof b, &y, nullptr); CloseHandle(h);
+    if (y < 44 || (memcmp(b, "BIK", 3) && memcmp(b, "KB2", 3))) return;
+    unsigned kare = *(unsigned*)(b + 8), pay = *(unsigned*)(b + 28), payda = *(unsigned*)(b + 32), iz = *(unsigned*)(b + 40);
+    if (iz < 2) return;                             // konuşmasız (logo, arka plan, tek dil) video: bildirilecek konuşma yok
+    unsigned ms = pay ? (unsigned)((unsigned long long)kare * payda * 1000 / pay) : 0;
+    std::string ses = "video_";                     // sunucu ses adı kuralı: harf, rakam, _ (en çok 80)
+    for (const char* q = ad; *q && *q != '.' && ses.size() < 80; q++) ses += isalnum((unsigned char)*q) ? *q : '_';
+    Satir x; x.ses = ses; x.konusan = "Video"; x.video = true;
+    AcquireSRWLockExclusive(&g_vdk); g_video_bekleyen.push_back(x); ReleaseSRWLockExclusive(&g_vdk);
+    int tr = 0;
+    AcquireSRWLockShared(&g_vk); { auto i = g_dizin.find(kucuk(ses)); if (i != g_dizin.end() && g_satir[i->second].kurulu) tr = 1; } ReleaseSRWLockShared(&g_vk);
+    AcquireSRWLockExclusive(&g_ck);                 // "son çalan": Tab ve listeler bunu görür (Türkçesi yoksa tr 0 → "dublajı eksik")
+    int kez = 1; for (auto i = g_calan.begin(); i != g_calan.end(); ++i) if (!_stricmp(i->ses.c_str(), ses.c_str())) { kez = i->kez + 1; g_calan.erase(i); break; }
+    g_calan.push_front({ses, GetTickCount64(), kez, ms, tr}); if (g_calan.size() > 200) g_calan.pop_back();
+    ReleaseSRWLockExclusive(&g_ck);
+    gunluk("video satiri: %s (%u ms, %u ses izi, turkce %d)", ses.c_str(), ms, iz, tr);
+}
+static void video_satirlarini_ekle() {              // çizim iş parçacığı, her kare: bekleyen video satırları listeye
+    AcquireSRWLockExclusive(&g_vdk); std::vector<Satir> y; y.swap(g_video_bekleyen); ReleaseSRWLockExclusive(&g_vdk);
+    if (y.empty()) return;
+    AcquireSRWLockExclusive(&g_vk);
+    for (auto& x : y) if (!g_dizin.count(kucuk(x.ses))) { g_dizin[kucuk(x.ses)] = (int)g_satir.size(); g_satir.push_back(x); AcquireSRWLockExclusive(&g_vdk); g_video_satir.push_back(x); ReleaseSRWLockExclusive(&g_vdk); }
+    ReleaseSRWLockExclusive(&g_vk);
+}
+static void video_kaydet(const char* yol, unsigned bayrak) {
+    if (!yol) return;
+    const char* a = yol; for (const char* q = yol; *q; q++) if (*q == '\\' || *q == '/') a = q + 1;
+    static const char* DIL[] = {"İngilizce", "Fransızca", "İtalyanca", "Almanca", "İspanyolca", "Japonca"};
+    std::string izler, dil;
+    if (bayrak & 0x4000) for (unsigned i = 0; i < g_bink_adet; i++) {
+        izler += (i ? "," : "") + std::to_string(g_bink_izler[i]); dil += std::string(i ? "+" : "") + (g_bink_izler[i] < 6 ? DIL[g_bink_izler[i]] : "?");
+    } else { izler = "-"; dil = "varsayılan iz"; }
+    if (strstr(a, "_ita") || strstr(a, "_ITA")) dil += " (İtalyanca dosya)";
+    gunluk("VIDEO: %s bayrak 0x%08x izler %s", a, bayrak, izler.c_str());
+    video_satiri(yol, a);
+}
+static void* __stdcall k_bink_ac(const char* ad, unsigned bayrak) { void* h = a_bink_ac(ad, bayrak); __try { if (h && !(bayrak & 0x04800000)) video_kaydet(ad, bayrak); } __except (EXCEPTION_EXECUTE_HANDLER) {} return h; }   // bellekten/tutamaçtan açılışta 'ad' dizgi değil
 static int __stdcall k_play(void* s, int k, void* ses, bool bekle, void** c) {
-    g_sistem = s; void* kanal = nullptr; if (!c) c = &kanal;
-    int r = a_play(s, k, ses, bekle, c);
-    if (!r && *c && a_kanal_dur) dur_kumesi(*c, false);  // aynı kanal tutamacı yeni sese verildi: eski "duraklatılmış" kaydı geçersiz
+    g_sistem = s; int canli = 0; void* yeni = nullptr; void* kanal = nullptr; if (!c) c = &kanal;
+    if (ses) __try { yeni = canli_ac(s, ses, &canli); } __except (EXCEPTION_EXECUTE_HANDLER) { yeni = nullptr; canli = 0; }
+    int r = a_play(s, k, yeni ? yeni : ses, bekle, c);
+    if (yeni && r) { f_birak(yeni); yeni = nullptr; canli = 0; r = a_play(s, k, ses, bekle, c); }      // bizimki çalınamadı → oyununki
+    if (yeni) canli_sakla(yeni, *c);
+    if (!r && *c) {
+        if (a_kanal_dur) dur_kumesi(*c, false);  // aynı kanal tutamacı yeni sese verildi: eski "duraklatılmış" kaydı geçersiz
+        __try { kanal_ayir(*c); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
     if (InterlockedIncrement(&g_play_say) == 1) gunluk("ilk playSound (sonuc %d)", r);
-    if (!r && ses) __try { calan_kaydet(ses); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (!r && ses) __try { calan_kaydet(ses, yeni ? yeni : ses, r, canli, *c, bekle); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return r;
+}
+// Oyun sesin uzunluğunu ASIL sesten sorarsa Türkçesinin uzunluğunu söyle (yoksa uzun Türkçe cümle erken kesilebilir).
+static void canli_boy(void* ses, unsigned* b) { Canli y; if (canli_bul(ses, &y)) *b = y.ms; }
+static int __stdcall k_boy(void* ses, unsigned* b, unsigned birim) {
+    int r = f_boy(ses, b, birim);
+    __try { if (!r && b && birim == 1) canli_boy(ses, b); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return r;
 }
 
-// ── 3a) OYUNUN BANKASINDAN ÇALMA ──────────────────────────────────────────────────────────────────────────────
-// Modla WAV gelmez (yüzlerce sesin WAV'ı çok büyük) → satirlar.tsv'de yol "fsb:<oyuna göre yol>#<alt ses sırası>" biçiminde:
-// Türkçesi kurulu dublajın .ita_fsb bankasından, İngilizcesi oyunun kendi .fsb bankasından (iki bankada alt seslerin adı ve
-// SIRASI aynı). Oyunun FMOD'u ile çalınır: System::createStream (asıl, kancasız) → Sound::getSubSound(sıra) → System::playSound
-// (asıl: bizim k_play kancasına girmez).
+// Toplulukta WAV YOK (668 sesin WAV'ı 900 MB'ı aşar) → satirlar.tsv'de yol "fsb:<oyuna göre yol>#<alt ses sırası>"
+// biçiminde: Türkçesi kurulu dublajın .ita_fsb bankasından, İngilizcesi oyunun kendi .fsb bankasından. Oyunun FMOD'u
+// ile çalınır: System::createStream (asıl, kancasız) → Sound::getSubSound(sıra) → System::playSound (asıl: bizim k_play
+// kancasına girmez).
 typedef int (__stdcall *FnAlt)(void* ses, int sira, void** alt);
 typedef int (__stdcall *FnKanalStop)(void* kanal);
 static FnAlt f_alt; static FnKanalStop f_kanal_stop;
-static std::wstring g_oyun_kok;                     // oyunun klasörü (DLL Build\Final içinde → iki üst klasör), sonda ters bölü var
+static std::wstring g_oyun_kok;                     // oyunun klasörü (DLL Build/Final içinde → iki üst klasör), sonda ters bölü var
 static void* g_fsb_ses = nullptr; static void* g_fsb_kanal = nullptr;   // yalnız yardımcı iş parçacığı dokunur
-// ÇALIYOR GÖSTERGESİ: bankadan çalınan seste süre TAHMİN edilmez (başında sessizlik olan ses "çalmıyor" sanılmasın), FMOD'a
-// sorulur (Channel::isPlaying, yardımcı iş parçacığı 200 ms'de bir); bitince 0 olur ve akış bırakılır.
+// ÇALIYOR GÖSTERGESİ: bankadan çalınan seste süre TAHMİN edilmez, FMOD'a sorulur (Channel::isPlaying, yardımcı iş
+// parçacığı 200 ms'de bir); bitince 0 olur ve akış bırakılır.
 static volatile LONG g_fsb_caliyor = 0;
 static int fsb_caliyor_mu(bool* c) { __try { return f_caliyor(g_fsb_kanal, c); } __except (EXCEPTION_EXECUTE_HANDLER) { return 999; } }
 static int fsb_ac_cal(const wchar_t* yol, int sira, void** ana, void** kanal) {   // C++ nesnesi yok: __try kullanılabilir
@@ -315,7 +607,7 @@ static bool fsb_cal(const std::wstring& ref) {      // ref: "<oyuna göre yol>#<
     InterlockedExchange(&g_fsb_caliyor, 1); return true;
 }
 
-// ── 3) KENDİ ÇALMAMIZ: banka ("fsb:") ya da WAV dosyası (WAV'ı Windows çalar, oyunun ses motoruna dokunmaz) ──────
+// ── 3) KENDİ ÇALMAMIZ: WAV dosyasını Windows çalar (oyunun ses motoruna dokunmaz; oyun duraklamışken de duyulur) ──
 static SRWLOCK g_pk = SRWLOCK_INIT; static std::wstring g_cal_istek; static bool g_cal_var = false; static HANDLE g_cal_olay;
 static bool g_caliyor = false; static ULONGLONG g_caliyor_bitis = 0;   // pencerede "çalıyor" yazısı (yalnız çizim iş parçacığı)
 static bool g_cal_banka = false; static ULONGLONG g_cal_an = 0;   // son istek bankadan mı (gösterge FMOD'dan), ne zaman
@@ -331,18 +623,21 @@ static bool simdi_caliyor() {
     return g_caliyor && (g_cal_banka ? (g_fsb_caliyor != 0 || su - g_cal_an < 800) : su < g_caliyor_bitis);
 }
 static std::string g_panel_calan;                   // ayrıntılı panelde çalan: "ses|tr|sürüm" ya da "ses|en" (düğme "Durdur" olur)
-static void gonderim_adimi();                       // aşağıda (6c): işaretleri sunucuya gönder
-static DWORD WINAPI yardimci(void*) {               // dosya yazma + ses çalma + gönderim: oyunun iş parçacıkları hiç beklemez
-    liste_oku(); kararlar_oku(); InterlockedExchange(&g_liste_hazir, 1);
+
+  // BGR, alttan üste
+
+static void gonderim_adimi(); static void ad_adimi(); // aşağıda (6c): işaretleri siteye gönder · yazılan ismi sakla
+static DWORD WINAPI yardimci(void*) {               // dosya yazma + ses çalma: oyunun iş parçacıkları hiç beklemez
+    liste_oku(); kararlar_oku(); canli_guncelle(); InterlockedExchange(&g_liste_hazir, 1);
     for (;;) {
         WaitForSingleObject(g_cal_olay, 200);
-        gonderim_adimi();
+        ad_adimi(); gonderim_adimi();
         ses_teshis_adimi();
         std::wstring y; bool v; std::string cal_ad;
         AcquireSRWLockExclusive(&g_pk); v = g_cal_var; y.swap(g_cal_istek); cal_ad.swap(g_cal_ad_istek); g_cal_var = false; ReleaseSRWLockExclusive(&g_pk);
         if (!v && g_fsb_kanal && f_caliyor) { bool c = false; if (fsb_caliyor_mu(&c) || !c) fsb_durdur(); }   // bitti → gösterge söner, akış bırakılır
         if (v && !g_sina) fsb_durdur();             // her yeni istek (durdur dahil) önceki bankadan çalmayı keser
-        if (v && y.compare(0, 4, L"fsb:") == 0) {   // oyunun kendi bankasından
+        if (v && y.compare(0, 4, L"fsb:") == 0) {   // topluluk: oyunun kendi bankasından
             if (!g_sina) { PlaySoundW(nullptr, nullptr, 0); bool ok = fsb_cal(y.substr(4)); gunluk("cal (banka): %s %s", ok ? "tamam" : "HATA", cal_ad.c_str()); }
             v = false;
         }
@@ -375,9 +670,9 @@ static bool iat(const char* dll, const char* ad, void* yeni, void** asil) {
     }
     return false;
 }
-// GECİKMELİ içe aktarma (delay-load): exe dxgi.dll'i ancak ilk çağrıda yükler; adresler ayrı bir tabloda (dizin 13) durur.
-// BioShock dxgi'yi böyle alıyor → normal tabloda bulunamaz. Yalnız adresi değiştiririz; asıl fonksiyonu ilk çağrıda kendimiz
-// yükleriz (DllMain içinde LoadLibrary yasak).
+// GECİKMELİ içe aktarma (delay-load): exe dxgi.dll'i ancak ilk çağrıda yükler; adresler ayrı bir tabloda (dizin 13)
+// durur. DERS: BioShock dxgi'yi böyle alıyor → normal tabloda bulunamadı, pencere hiç çizilmedi. Yalnız adresi
+// değiştiririz; asıl fonksiyonu ilk çağrıda kendimiz yükleriz (DllMain içinde LoadLibrary yasak).
 static bool iat_gecikmeli(const char* dll, const char* ad, void* yeni) {
     BYTE* b = (BYTE*)GetModuleHandleW(nullptr);
     auto nt = (IMAGE_NT_HEADERS*)(b + ((IMAGE_DOS_HEADER*)b)->e_lfanew);
@@ -409,8 +704,8 @@ static decltype(&GetCursorPos) a_gcp = GetCursorPos;
 static decltype(&ClipCursor) a_clip = ClipCursor;
 static decltype(&RegisterRawInputDevices) a_rrid = RegisterRawInputDevices;
 static POINT g_don; static RECT g_clip; static bool g_clip_var = false, g_ham_fare = false, g_ham_klavye = false;
-// Menü katmanı durumu (6d): g_menu = oyunun Esc menüsü açık; g_menu_sina = sınamada menü açıkmış gibi
-static volatile bool g_menu = false, g_menu_sina = false;
+// Menü katmanı durumu (6d): g_menu = oyunun Esc menüsü açık; g_menu_ustte = fare katmanın üstünde (tıklama oyuna gitmez)
+static volatile bool g_menu = false, g_menu_ustte = false, g_menu_sina = false;
 static SHORT WINAPI k_gaks(int v) { return BIZDE ? 0 : a_gaks(v); }
 static SHORT WINAPI k_gks(int v) { return BIZDE ? 0 : a_gks(v); }
 static BOOL WINAPI k_scp(int x, int y) { return BIZDE ? TRUE : a_scp(x, y); }
@@ -429,21 +724,30 @@ static BOOL WINAPI k_rrid(PCRAWINPUTDEVICE d, UINT n, UINT b) {
 typedef HRESULT (__stdcall *FnDurum)(void*, DWORD, void*);
 typedef HRESULT (__stdcall *FnVeri)(void*, DWORD, void*, DWORD*, DWORD);
 typedef HRESULT (__stdcall *FnAygit)(void*, const GUID&, void**, void*);
-struct DiTablo { void** vt; FnDurum durum; FnVeri veri; };
+typedef HRESULT (__stdcall *FnYalin)(void*); typedef HRESULT (__stdcall *FnIsbirligi)(void*, HWND, DWORD);
+struct DiTablo { void** vt; FnDurum durum; FnVeri veri; FnYalin al, birak; FnIsbirligi isb; };
 static DiTablo g_di[4]; static int g_di_say = 0; static FnAygit a_aygit;
 static DiTablo* di_bul(void* n) { for (int i = 0; i < g_di_say; i++) if (g_di[i].vt == *(void***)n) return &g_di[i]; return nullptr; }
+// OYUNUN MENÜ İMLECİ: Windows imlecinden DEĞİL, farenin ham DirectInput hareketlerinden hesaplanıyor (Windows imleci
+// pencere kenarına dayanınca ikisi ayrıldı: oyununki (2388,208), Windows'unki (2013,39)). Oyunun okuduğu hareketleri
+// biz de toplarız (menü açılınca sıfırlanır) → imlecin yerini aynı hareketlerden hesaplamak için ölçü.
+static volatile LONG g_di_x = 0, g_di_y = 0;
 static HRESULT __stdcall k_durum(void* n, DWORD b, void* p) {
     HRESULT h = di_bul(n)->durum(n, b, p);
+    if (SUCCEEDED(h) && p && (b == 16 || b == 20)) { InterlockedExchangeAdd(&g_di_x, ((LONG*)p)[0]); InterlockedExchangeAdd(&g_di_y, ((LONG*)p)[1]); }   // DIMOUSESTATE(2): lX, lY
     if (BIZDE && SUCCEEDED(h) && p) memset(p, 0, b); return h;
 }
 static HRESULT __stdcall k_veri(void* n, DWORD b, void* p, DWORD* adet, DWORD f) {
     HRESULT h = di_bul(n)->veri(n, b, p, adet, f);
+    if (SUCCEEDED(h) && p && adet && b >= 16) for (DWORD i = 0; i < *adet; i++) {          // tamponlu: DIDEVICEOBJECTDATA {ofs, veri, ...}; X=0, Y=4
+        DWORD* o = (DWORD*)((BYTE*)p + i * b); if (o[0] == 0) InterlockedExchangeAdd(&g_di_x, (LONG)o[1]); else if (o[0] == 4) InterlockedExchangeAdd(&g_di_y, (LONG)o[1]);
+    }
     if (BIZDE && SUCCEEDED(h) && adet) *adet = 0; return h;
 }
 static HRESULT __stdcall k_aygit(void* n, const GUID& g, void** c, void* u) {
     HRESULT h = a_aygit(n, g, c, u);
     if (SUCCEEDED(h) && c && *c && !di_bul(*c) && g_di_say < 4) {
-        void** vt = *(void***)*c; g_di[g_di_say] = {vt, (FnDurum)vt[9], (FnVeri)vt[10]}; g_di_say++;
+        void** vt = *(void***)*c; g_di[g_di_say] = {vt, (FnDurum)vt[9], (FnVeri)vt[10], (FnYalin)vt[7], (FnYalin)vt[8], (FnIsbirligi)vt[13]}; g_di_say++;
         vt_degistir(*c, 9, (void*)k_durum); vt_degistir(*c, 10, (void*)k_veri);
         gunluk("DirectInput aygiti izleniyor");
     }
@@ -487,15 +791,15 @@ static LRESULT CALLBACK k_wp(HWND w, UINT m, WPARAM a, LPARAM l) {
     }
     return g_unicode ? CallWindowProcW(a_wp, w, m, a, l) : CallWindowProcA(a_wp, w, m, a, l);
 }
-static bool g_yalniz_isaret = false;
+static bool g_yalniz_tr = false, g_yalniz_isaret = false;
 static int g_isaret_tusu = VK_TAB; static std::string g_tus_adi = "Tab"; static volatile LONG g_isaret_iste = 0;   // iste: yalnız sınama
-// İLETİ SÜZGECİ: oyunun klavye iletileri alt sınıfladığımız çizim penceresine değil başka bir pencereye gidebiliyor (panel açıkken
-// basılan Esc oyuna kaçıyordu). Oyunun PeekMessage çağrısını kancalarız: panel açıkken klavye/fare iletisi oyuna ulaşmadan bize
-// geçer (harf için TranslateMessage'ı biz çağırırız), oyun boş ileti (WM_NULL) görür.
+// İLETİ SÜZGECİ. Oyunun PeekMessage çağrısını kancalarız: panel açıkken klavye/fare iletisi oyuna ulaşmadan bize geçer
+// (harf için TranslateMessage'ı biz çağırırız), oyun boş ileti (WM_NULL) görür.
 static decltype(&PeekMessageW) a_pmw = PeekMessageW; static decltype(&PeekMessageA) a_pma = PeekMessageA;
-static HWND g_klavye_penceresi = nullptr;           // oyunun klavye iletilerini alan pencere (günlük için)
+static HWND g_klavye_penceresi = nullptr;           // oyunun klavye iletilerini alan pencere (Esc'yi buraya göndeririz)
 static void ileti_suz(MSG* m, bool unicode) {
     UINT i = m->message;
+    if (i == WM_KEYDOWN && m->wParam == VK_ESCAPE && !(m->lParam & 0x40000000)) an_yaz(&g_tus_an, GetTickCount64()); // kısa Esc vuruşu
     if (i == WM_KEYDOWN || i == WM_KEYUP) {
         if (m->hwnd && m->hwnd != g_klavye_penceresi) {
             g_klavye_penceresi = m->hwnd; char a[64] = ""; GetClassNameA(m->hwnd, a, 64);
@@ -522,9 +826,9 @@ static void ileti_suz(MSG* m, bool unicode) {
 }
 static BOOL WINAPI k_pmw(LPMSG m, HWND h, UINT a, UINT b, UINT f) { BOOL r = a_pmw(m, h, a, b, f); if (r && m && (f & PM_REMOVE)) ileti_suz(m, true); return r; }
 static BOOL WINAPI k_pma(LPMSG m, HWND h, UINT a, UINT b, UINT f) { BOOL r = a_pma(m, h, a, b, f); if (r && m && (f & PM_REMOVE)) ileti_suz(m, false); return r; }
-static bool g_son_sec = false;                      // pencere her açılışta EN SON çalan repliği seçili getirsin
+static bool g_son_sec = false;                      // pencere her açılışta EN SON çalan repliği seçili getirsin (hızlı düzeltme)
 static void notlari_yaz();                          // aşağıda: yazılmakta olan notları kaydet
-static void fareyi_pencereye_kilitle() {            // panel açıkken fare oyun penceresinden çıkmasın (dışarı tıklama oyunu odaksız bırakır)
+static void fareyi_pencereye_kilitle() {            // panel açıkken fare oyun penceresinden çıkmasın (dışarı tıklama oyunu odaksız bırakıyordu)
     RECT r; POINT a{0, 0}; if (g_sina || !GetClientRect(g_pencere, &r) || !ClientToScreen(g_pencere, &a)) return;
     OffsetRect(&r, a.x, a.y); a_clip(&r);
 }
@@ -536,8 +840,9 @@ static void menu_fare(bool al) {                    // Esc menüsünde fareyi al
     gunluk("menude fare %s", al ? "bizde" : "oyunda");
 }
 static void ac_kapat() {
+    if (!g_acik && g_kip == KIP_KAPALI) return;     // kapalı kipte panel yok
     if (!g_acik && g_menu_fare) { InterlockedExchange(&g_menu_fare, 0); if (!g_sina) a_scp(g_don.x, g_don.y); }   // menüden panele: fare zaten bizde, konumu panel yeniden saklar
-    if (!g_acik) { a_gcp(&g_don); fareyi_pencereye_kilitle(); liste_degistiyse_oku(); g_son_sec = true; g_yalniz_isaret = false; InterlockedExchange(&g_acik, 1); }
+    if (!g_acik) { a_gcp(&g_don); fareyi_pencereye_kilitle(); liste_degistiyse_oku(); AcquireSRWLockShared(&g_vk); canli_guncelle(); ReleaseSRWLockShared(&g_vk); g_son_sec = true; g_yalniz_isaret = false; InterlockedExchange(&g_acik, 1); }   // F7: süzgeçsiz; menüden açılınca menü süzgeci açar
     else {
         notlari_yaz(); InterlockedExchange(&g_acik, 0); cal("", 0); a_clip(g_clip_var ? &g_clip : nullptr); if (!g_sina) a_scp(g_don.x, g_don.y);
     }
@@ -552,8 +857,9 @@ static void iz(const std::string& ad) {
 }
 static bool dugme(const char* yazi, const std::string& ad) { bool r = ImGui::Button(yazi); iz(ad); return r; }
 static const ImVec4 YESIL(0.45f, 0.85f, 0.50f, 1), SARI(0.95f, 0.80f, 0.35f, 1), KIRMIZI(0.98f, 0.45f, 0.42f, 1), SOLUK(0.60f, 0.62f, 0.66f, 1), BEYAZ(1, 1, 1, 1);
-// SORUN ETİKETİ: sorun seste mi metinde mi. Varsayılan BOŞ (seçilmezse boş kalır); ayrıntı (aksan, telaffuz, efekt yok …)
-// açıklama alanına yazılır.
+// SORUN ETİKETİ: iki tane. VARSAYILAN BOŞ: oyuncu seçmezse boş kalır ("işaretlenip işaretlenmediği de bir veri: ne
+// kadar dikkat ediliyor"). Ayrıntı (aksan, telaffuz, efekt yok …) not alanına yazılır. Eski dokuz etiket
+// kararlar.tsv'de okunmaya devam eder; sunucu da kabul eder.
 static const char* ETIKET[] = {"Dublaj sorunlu", "Metin sorunlu"};
 
 static std::string g_secili;                        // penceredeki ses adı
@@ -561,9 +867,11 @@ static int g_surum = 0;                             // incelenen sürüm
 static char g_ara[80] = "";
 struct NotAlani { std::string ses; int surum; char y[400]; };
 static std::map<std::string, NotAlani> g_notlar;    // açık not kutuları (yazarken bellekte; kutudan çıkınca / pencere kapanınca kaydedilir)
+static const int SES_YERI = 4;                      // her replikte gösterilen ses yeri
 
 static void sec(const Satir& s) {
-    g_secili = s.ses; g_surum = oyundaki(s) ? oyundaki(s) : etkin_surum(s);
+    g_secili = s.ses; if (satir_altyazi(s)) { g_surum = 0; return; }     // altyazı değerlendirmesi: ses sürümü yok (kayıt sürüm 0)
+    g_surum = oyundaki(s) ? oyundaki(s) : etkin_surum(s);
     if (!g_surum && !s.surumler.empty()) g_surum = s.surumler[0].no;
 }
 static void soluk(const char* b, ...) {
@@ -583,16 +891,27 @@ static void satir_goster(const Satir& s, const char* on, int kimlik) {     // so
     ImVec2 p = ImGui::GetItemRectMin(); auto* c = ImGui::GetWindowDrawList(); float x = p.x + 4;
     auto yaz = [&](const ImVec4& r, const std::string& t) { c->AddText(ImVec2(x, p.y + 2), ImGui::GetColorU32(r), t.c_str()); x += ImGui::CalcTextSize(t.c_str()).x + 10; };
     c->PushClipRect(p, ImGui::GetItemRectMax(), true);
-    auto r = g_rapor.find(anahtar(s.ses, oyundaki(s) ? oyundaki(s) : etkin_surum(s)));
-    bool isa = r != g_rapor.end() && r->second.isaret;
-    if (isa) yaz(KIRMIZI, "×");                     // işaretli: kırmızı X (Latin-1'de var, yazı tipinde çıkar)
+    bool alt = satir_altyazi(s);                    // altyazı kipi: durum yazıları sürüm 0 kaydından
+    auto r = g_rapor.find(anahtar(s.ses, alt ? 0 : oyundaki(s) ? oyundaki(s) : etkin_surum(s)));
+    // 0.7: Türkçe çalmıyor → eksik + altyazı durumu sürüm 0 kaydından
+    bool yok = eksik_satiri(s); auto r0 = yok ? g_rapor.find(anahtar(s.ses, 0)) : g_rapor.end();
+    bool alt_sor = r0 != g_rapor.end() && r0->second.sorunlu();
+    bool isa = (r != g_rapor.end() && r->second.isaret) || alt_sor, eks = yok && eksik_mi(s.ses); // eski "eksik" yalnız hâlâ Türkçesizse
+    if (isa || eks) yaz(KIRMIZI, "×");              // işaretli: kırmızı X (Latin-1'de var, yazı tipinde çıkar)
     if (*on) yaz(SOLUK, on);
     yaz(BEYAZ, s.konusan.empty() ? "?" : s.konusan);
-    if (r != g_rapor.end()) {
-        if (r->second.sorunlu()) yaz(KIRMIZI, "sorunlu"); else if (r->second.iyi) yaz(YESIL, "iyi, gönderildi");
+    char v[32]; sprintf(v, "Türkçe v%03d", oyundaki(s));
+if (yok) yaz(SARI, "Türkçe seslendirilmedi");
+    if (eks) yaz(KIRMIZI, "dublajı eksik");
+    if (alt_sor) yaz(KIRMIZI, "altyazı sorunlu");
+    if (r0 != g_rapor.end() && !r0->second.notu.empty()) yaz(SOLUK, "açıklamalı");
+    if (r != g_rapor.end() && r != r0) {
+        if (r->second.onay) yaz(YESIL, "onaylı"); else if (r->second.sorunlu()) yaz(KIRMIZI, "sorunlu"); else if (r->second.iyi) yaz(YESIL, "iyi, gönderildi");
         if (!r->second.notu.empty()) yaz(SOLUK, "açıklamalı");
+        if (r->second.yeniden) yaz(SARI, "yeniden üretilecek");
     }
-    c->AddText(ImVec2(p.x + 4, p.y + 5 + ImGui::GetTextLineHeight()), ImGui::GetColorU32(BEYAZ), kisalt(s.tr.empty() ? s.en : s.tr, 110).c_str());
+    if (altyazisiz(s) || s.video) c->AddText(ImVec2(p.x + 4, p.y + 5 + ImGui::GetTextLineHeight()), ImGui::GetColorU32(SOLUK), s.video ? "(video, altyazısı yok)" : "(altyazısı yok)");
+    else c->AddText(ImVec2(p.x + 4, p.y + 5 + ImGui::GetTextLineHeight()), ImGui::GetColorU32(BEYAZ), kisalt(s.tr.empty() ? s.en : s.tr, 110).c_str());
     c->PopClipRect();
     ImGui::PopID();
 }
@@ -600,7 +919,7 @@ static std::string birlestir(const std::set<std::string>& k) {
     std::string o; for (auto e : k) { for (char& c : e) if (c == '|' || c == '\t') c = '/'; o += (o.empty() ? "" : "|") + e; } return o;
 }
 static void rapor_kaydet(const std::string& ses, int surum, const Rapor& r) {     // her tıklama anında kaydedilir
-    if (karar_yaz(ses, "rapor", surum, birlestir(r.etiket), birlestir(r.kelime), r.notu)) g_durum = "Kaydedildi";
+    if (karar_yaz(ses, "rapor", surum, birlestir(r.etiket), birlestir(r.kelime), r.notu, 0)) g_durum = "Kaydedildi";
 }
 static void not_yaz(NotAlani& n) {
     Rapor r = g_rapor[anahtar(n.ses, n.surum)]; std::string y = n.y; for (char& c : y) if (c == '\t' || c == '\n' || c == '\r') c = ' ';
@@ -608,25 +927,27 @@ static void not_yaz(NotAlani& n) {
 }
 static void notlari_yaz() { for (auto& n : g_notlar) not_yaz(n.second); g_notlar.clear(); }
 
-// Ses kartı (oyunda duyulan sürüm): solda çal + "Sorunlu", sağda isteğe bağlı sorun etiketleri, altında açıklama.
-static void ses_karti(const Satir& s, const Surum* x) {
-    ImGui::PushID(1);
+// Bir ses yeri (kart): solda çal + "Sorunlu", sağda isteğe bağlı sorun etiketleri, altında açıklama. Toplulukta yalnız
+// oyunda duyulan sürümün kartı var
+static void ses_karti(const Satir& s, const Surum* x, int sira) {
+    ImGui::PushID(sira);
+    bool bu = x && x->no == g_surum; float satir = ImGui::GetFrameHeightWithSpacing();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.11f, 0.14f, 1));
     ImGui::BeginChild("kart", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
-    {
+    if (!x) { ImGui::AlignTextToFramePadding(); ImGui::TextColored(SOLUK, "Ses %d: henüz üretilmedi", sira); ImGui::Dummy(ImVec2(0, satir * 0.2f)); }
+    else {
         std::string no = std::to_string(x->no); Rapor r = g_rapor[anahtar(s.ses, x->no)]; bool yaz = false, dosya = !x->dosya.empty();
         const ImGuiStyle& st = ImGui::GetStyle();
         float sol = ImGui::CalcTextSize("Çal× Sorunlu").x + st.FramePadding.x * 10 + st.ItemSpacing.x * 5 + 30;
         float x0 = ImGui::GetCursorPosX();
-        ImGui::BeginGroup();                        // SOL: çal + sorunlu
-        // çalarken düğme mavi + "Durdur", ikinci basış durdurur
+        ImGui::BeginGroup();                        // SOL: çal + sorunlu (+ seç / onay)
         std::string pc = s.ses + "|tr|" + no; bool calan = simdi_caliyor() && g_panel_calan == pc;
         char ad[32]; strcpy(ad, calan ? "Durdur" : "Çal");
         ImGui::BeginDisabled(!dosya);
-        if (calan) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.42f, 0.62f, 1));
-        bool b = dugme(ad, "cal:" + no); if (calan) ImGui::PopStyleColor(); ImGui::EndDisabled();
+        bool boya = calan; if (boya) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.42f, 0.62f, 1));
+        bool b = dugme(ad, "cal:" + no); if (boya) ImGui::PopStyleColor(); ImGui::EndDisabled();
         if (b) { g_surum = x->no; if (calan) cal("", 0); else { cal(x->dosya, x->sure, s.ses + "|tr"); g_panel_calan = pc; } }
-        ImGui::SameLine();                          // SORUNLU: işaret tuşuyla oyunda konan işaretin aynısı
+        ImGui::SameLine();                          // SORUNLU: Tab ile oyunda konan işaretin aynısı
         ImGui::PushStyleColor(ImGuiCol_Button, r.isaret ? ImVec4(0.62f, 0.20f, 0.18f, 1) : ImVec4(0.18f, 0.20f, 0.25f, 1));
         bool sb = dugme(r.isaret ? "× Sorunlu" : "Sorunlu", "sorunlu:" + no); ImGui::PopStyleColor();
         if (sb && karar_yaz(s.ses, r.isaret ? "isaret_geri" : "isaret", x->no)) {
@@ -645,7 +966,6 @@ static void ses_karti(const Satir& s, const Surum* x) {
         }
         if (!r.kelime.empty()) { std::string k; for (auto& w : r.kelime) k += " " + w.substr(w.find(':') + 1); ImGui::TextColored(KIRMIZI, "kelime:%s", k.c_str()); }
         ImGui::EndGroup();
-        // ALT: açıklama / çeviri önerisi (tam genişlik)
         std::string an = anahtar(s.ses, x->no); auto n = g_notlar.find(an);
         if (n == g_notlar.end()) { NotAlani y; y.ses = s.ses; y.surum = x->no; strncpy(y.y, r.notu.c_str(), sizeof y.y - 1); y.y[sizeof y.y - 1] = 0; n = g_notlar.emplace(an, y).first; }
         ImGui::SetNextItemWidth(-1);
@@ -656,7 +976,46 @@ static void ses_karti(const Satir& s, const Surum* x) {
     }
     ImGui::EndChild(); ImGui::PopStyleColor(); ImGui::PopID();
 }
+// EKSİK DUBLAJ KARTI (0.7): Türkçe çalmayan replik. "Dublajı eksik" = Tab'ın yazdığı kaydın aynısı (eksik / eksik_geri, sürüm 0).
+static void eksik_karti(const Satir& s) {
+    ImGui::PushID("eksik"); ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.11f, 0.14f, 1));
+    ImGui::BeginChild("kart", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+    bool e = eksik_mi(s.ses);
+    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Dublaj"); ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Button, e ? ImVec4(0.62f, 0.20f, 0.18f, 1) : ImVec4(0.18f, 0.20f, 0.25f, 1));
+    bool b = dugme(e ? "× Dublajı eksik" : "Dublajı eksik", "eksik:0"); ImGui::PopStyleColor();
+    if (b && karar_yaz(s.ses, e ? "eksik_geri" : "eksik", 0)) g_durum = e ? "Eksik dublaj işareti kaldırıldı" : "Dublajı eksik diye işaretlendi";
+    ImGui::SameLine(); ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(SOLUK, "Bu replik oyunda Türkçe çalmıyor. Seslendirilmesini istiyorsan işaretle.");
+    ImGui::EndChild(); ImGui::PopStyleColor(); ImGui::PopID();
+}
+// ALTYAZI kipinin tek kartı: değerlendirilen ses değil altyazı METNİ (kayıt sürüm 0). Çal düğmesi, sorun etiketi (sürüm 0 zaten
+// "metin" demek), sürüm seçimi yok; "Sorunlu" + açıklama kalır. Yanlış kelime yukarıdaki metinden işaretlenir.
+// 0.7: dublaj kipinde Türkçe çalmayan replikte de bu kart çıkar (altyazı Türkçe olabilir ya da hiç çevrilmemiş olabilir).
+static void altyazi_karti(const Satir& s) {
+    ImGui::PushID("altyazi"); ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.11f, 0.14f, 1));
+    ImGui::BeginChild("kart", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+    Rapor r = g_rapor[anahtar(s.ses, 0)];
+    bool metinsiz = s.video || altyazisiz(s);       // altyazısı olmayan satırda "Sorunlu" anlamsız: yalnız açıklama
+    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(metinsiz ? "Açıklama" : "Altyazı");
+    if (!metinsiz) {
+        ImGui::SameLine(); ImGui::PushStyleColor(ImGuiCol_Button, r.isaret ? ImVec4(0.62f, 0.20f, 0.18f, 1) : ImVec4(0.18f, 0.20f, 0.25f, 1));
+        bool sb = dugme(r.isaret ? "× Sorunlu" : "Sorunlu", "sorunlu:0"); ImGui::PopStyleColor();   // Tab ile oyunda konan işaretin aynısı
+        if (sb && karar_yaz(s.ses, r.isaret ? "isaret_geri" : "isaret", 0)) g_durum = r.isaret ? "İşaret kaldırıldı" : "Altyazı sorunlu olarak işaretlendi";
+    }
+    if (!r.kelime.empty()) { std::string k; for (auto& w : r.kelime) k += " " + w.substr(w.find(':') + 1); ImGui::SameLine(); ImGui::AlignTextToFramePadding(); ImGui::TextColored(KIRMIZI, "kelime:%s", k.c_str()); }
+    std::string an = anahtar(s.ses, 0); auto n = g_notlar.find(an);
+    if (n == g_notlar.end()) { NotAlani y; y.ses = s.ses; y.surum = 0; strncpy(y.y, r.notu.c_str(), sizeof y.y - 1); y.y[sizeof y.y - 1] = 0; n = g_notlar.emplace(an, y).first; }
+    ImGui::SetNextItemWidth(-1);
+    const char* ip = altyazisiz(s) || s.video ? "altyazısı yok: ne söylendiği, altyazı gerekli mi … (isteğe bağlı)"
+                   : s.tr.empty() ? "altyazı çevrilmemiş: doğru çeviri önerisi … (isteğe bağlı)"
+                   : "ayrıntı ya da öneri: yanlış anlam, yazım hatası, doğru çeviri … (isteğe bağlı)";
+    ImGui::InputTextWithHint("##not", ip, n->second.y, sizeof n->second.y); iz("not:0");
+    if (ImGui::IsItemDeactivatedAfterEdit()) not_yaz(n->second);
+    ImGui::EndChild(); ImGui::PopStyleColor(); ImGui::PopID();
+}
 static void ayrinti(const Satir& s) {
+    bool alt = satir_altyazi(s);
     ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(s.konusan.empty() ? "Konuşan bilinmiyor" : s.konusan.c_str());
     if (!s.en_wav.empty()) {
         ImGui::SameLine(); bool calan = simdi_caliyor() && g_panel_calan == s.ses + "|en";
@@ -664,11 +1023,19 @@ static void ayrinti(const Satir& s) {
         bool b = dugme(calan ? "İngilizcesini durdur" : "İngilizcesini çal", "en"); if (calan) ImGui::PopStyleColor();
         if (b) { if (calan) cal("", 0); else { cal(s.en_wav, 60, s.ses + "|en"); g_panel_calan = s.ses + "|en"; } }
     }
-    ImGui::SameLine(); if (dugme("Durdur", "dur")) cal("", 0);
-    const Surum* v = surum_bul(s, g_surum);
-    // ── metin: kelimeye basınca, kartın sesinde yanlış okunan kelime olarak işaretlenir ──
-    const std::string& m = v && !v->metin.empty() ? v->metin : s.tr; Rapor r; if (v) r = g_rapor[anahtar(s.ses, v->no)];
-    if (v) soluk("Yanlış okunan kelimeye bas, kırmızı olsun (isteğe bağlı):");
+    if (!alt || !s.en_wav.empty()) { ImGui::SameLine(); if (dugme("Durdur", "dur")) cal("", 0); }     // altyazı kipinde çalınabilen tek şey İngilizcesi
+    // 0.7: dublaj kipinde Türkçe çalmayan replik ALTYAZI gibi değerlendirilir (metin + kelime sürüm 0), üstüne "Dublaj" kartı gelir.
+    // Altyazı hiç çevrilmemişse (Türkçesi boş) oyunda İngilizcesi görünür: kelime işareti o metne konur.
+    bool yok = eksik_satiri(s), metin0 = alt || yok;
+    const Surum* v = metin0 ? nullptr : surum_bul(s, g_surum);
+    bool var = metin0 || v; int no = v ? v->no : 0; // var: kelime işareti yazılabilir mi; no: yazılacağı sürüm (altyazı değerlendirmesinde 0)
+    // ── metin: kelimeye basınca, SEÇİLİ karttaki (mavi) sesin (altyazı kipinde altyazının) sorunlu kelimesi olarak işaretlenir ──
+    const std::string& m = v && !v->metin.empty() ? v->metin : (metin0 && s.tr.empty()) ? s.en : s.tr; Rapor r; if (var) r = g_rapor[anahtar(s.ses, no)];
+    if (s.video) soluk("Oyunun videosu: %s. Videonun altyazısı yok; ne duyduğunu aşağıya yazabilirsin.", s.ses.c_str() + 6);
+    else if (altyazisiz(s)) soluk("Bu sesin altyazısı yok.");
+    else if (metin0 && s.tr.empty()) soluk("Altyazısı Türkçeye çevrilmemiş (oyunda İngilizce görünür). Hatalı kelimeye bas (isteğe bağlı):");
+    else if (metin0) soluk("Yanlış ya da hatalı yazılmış kelimeye bas, kırmızı olsun (isteğe bağlı):");
+    else if (v) soluk("Yanlış okunan kelimeye bas, kırmızı olsun (isteğe bağlı):");
     float sag = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x, bosluk = ImGui::CalcTextSize(" ").x; int k = 0;
     for (auto& w : bol(m, ' ')) {
         if (w.empty()) continue;
@@ -678,24 +1045,28 @@ static void ayrinti(const Satir& s) {
         ImVec2 p = ImGui::GetCursorScreenPos(); bool bas = ImGui::InvisibleButton("k", b), ust = ImGui::IsItemHovered(); iz("kelime:" + std::to_string(k)); k++;
         for (char& c : an) if (c == '|' || c == '\t') c = '/';
         bool isaret = r.kelime.count(an) != 0;
-        if (bas && v) { if (isaret) r.kelime.erase(an); else r.kelime.insert(an); rapor_kaydet(s.ses, v->no, r); }
+        if (bas && var) { if (isaret) r.kelime.erase(an); else r.kelime.insert(an); rapor_kaydet(s.ses, no, r); }
         auto* c = ImGui::GetWindowDrawList(); c->AddText(p, ImGui::GetColorU32(isaret ? KIRMIZI : BEYAZ), w.c_str());
-        if (isaret || (ust && v)) c->AddLine(ImVec2(p.x, p.y + b.y), ImVec2(p.x + b.x, p.y + b.y), ImGui::GetColorU32(isaret ? KIRMIZI : SOLUK), 2);
+        if (isaret || (ust && var)) c->AddLine(ImVec2(p.x, p.y + b.y), ImVec2(p.x + b.x, p.y + b.y), ImGui::GetColorU32(isaret ? KIRMIZI : SOLUK), 2);
         ImGui::PopID();
     }
-    if (v && v->engel == "eski_metin") soluk("Altyazı artık şöyle: %s", s.tr.c_str());   // ses, altyazının eski metniyle okunmuş
-    soluk("%s", s.en.c_str());
-    // ── tek kart: oyunda duyulan sürüm ──
-    if (v) ses_karti(s, v); else soluk("Bu replik oyunda Türkçe çalmıyor.");
+    if (v && v->engel == "eski_metin") soluk("Altyazı artık şöyle: %s", s.tr.c_str());
+    if (&m != &s.en) soluk("%s", s.en.c_str());     // çevrilmemiş altyazıda İngilizcesi zaten yukarıda
+    if (yok) { eksik_karti(s); altyazi_karti(s); }  // 0.7: Türkçe çalmayan replik / video / altyazısız: "Dublaj" (eksik) + "Altyazı" kartı
+    if (alt) { if (!yok) altyazi_karti(s); return; }
+    // ── toplulukta tek kart: oyunda duyduğu sürüm ──
+    if (v) ses_karti(s, v, 1);
 }
-static void gonderim_satiri();                      // aşağıda (6c)
+static void gonderim_satiri(); static void isim_satiri(); static bool alt_sigar(const char* yazi);   // aşağıda (6c)
 static void ciz() {
     ImVec2 e = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos(ImVec2(e.x * 0.06f, e.y * 0.06f), ImGuiCond_Once); ImGui::SetNextWindowSize(ImVec2(e.x * 0.88f, e.y * 0.86f), ImGuiCond_Once);
-    // Oyun penceresi sonradan küçülürse panel taşmasın: boyut HER KAREDE ekranla sınırlanır, konum da Begin'den sonra içeri çekilir.
     ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(420.f, e.x * 0.9f), std::min(300.f, e.y * 0.9f)), ImVec2(e.x * 0.98f, e.y * 0.96f));
     bool acik = true;
-    if (ImGui::Begin("Türkçe dublaj geri bildirimi  (Esc: menüye dön)", &acik, ImGuiWindowFlags_NoCollapse)) {
+    // başlık kipe göre; "###panel": yazı değişse de pencerenin kimliği (yeri, boyutu) aynı kalır
+    const char* baslik = gorunum_altyazi() ? "Türkçe altyazı geri bildirimi  (Esc: menüye dön)###panel"
+                                           : "Türkçe dublaj geri bildirimi  (Esc: menüye dön)###panel";
+    if (ImGui::Begin(baslik, &acik, ImGuiWindowFlags_NoCollapse)) {
         {   // ekranın dışına taşan paneli içeri çek (boyut yukarıda sınırlandı)
             ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
             ImVec2 np(std::min(std::max(wp.x, 0.f), std::max(0.f, e.x - ws.x)), std::min(std::max(wp.y, 0.f), std::max(0.f, e.y - ws.y)));
@@ -714,18 +1085,24 @@ static void ciz() {
                     auto i = g_dizin.find(kucuk(c.ses)); char on[40]; unsigned sn = (unsigned)((su - c.an) / 1000);
                     if (sn < 60) sprintf(on, "%u sn", sn); else sprintf(on, "%u dk", sn / 60);
                     if (i == g_dizin.end()) {
-                        soluk("%s  %s (listede yok%s)", on, c.ses.c_str(), _strnicmp(c.ses.c_str(), "vo_", 3) ? "" : ", İngilizce çalar");
+                        if (!c.ses.empty() && c.ses[0] == '#') ImGui::TextColored(SARI, "%s  %s", on, c.ses.c_str() + 1);   // tespit (Türkçe değil / kesildi / video)
+                        else if (!g_yalniz_tr) soluk("%s  %s (listede yok%s%s)", on, c.ses.c_str(), _strnicmp(c.ses.c_str(), "vo_", 3) ? "" : ", İngilizce çalar", eksik_mi(c.ses) ? ", dublajı eksik bildirildi" : "");
                         continue;
                     }
-                    const Satir& s = g_satir[i->second];
-                    if (g_yalniz_isaret) { auto q = g_rapor.find(anahtar(s.ses, oyundaki(s) ? oyundaki(s) : etkin_surum(s))); if (q == g_rapor.end() || !q->second.sorunlu()) continue; }
+                    const Satir& s = g_satir[i->second]; bool alt = altyazi_kipi(c.tr); if (!alt && g_yalniz_tr && !oyundaki(s)) continue;
+                    if (g_yalniz_isaret) {      // 0.7: eksik dublaj ve Türkçe çalmayanın altyazı işareti (sürüm 0) de "işaretlediklerim"
+                        auto q = g_rapor.find(anahtar(s.ses, alt ? 0 : oyundaki(s) ? oyundaki(s) : etkin_surum(s))), q0 = g_rapor.find(anahtar(s.ses, 0));
+                        bool yk = eksik_satiri(s);
+                        bool isa = (q != g_rapor.end() && q->second.sorunlu()) || (yk && eksik_mi(s.ses)) || (yk && q0 != g_rapor.end() && q0->second.sorunlu());
+                        if (!isa) continue;
+                    }
                     if (g_secili.empty() || g_son_sec) { sec(s); g_son_sec = false; }
                     satir_goster(s, on, k++);
                 }
                 if (son.empty()) soluk("Henüz replik çalmadı.");
                 ImGui::EndChild(); ImGui::EndTabItem();
             }
-            // BÜTÜN REPLİKLER: üstte spoiler uyarısı (oyuncu henüz duymadığı replikleri de görür).
+            // Toplulukta üstte spoiler uyarısı: oyuncu henüz duymadığı replikleri de görür.
             bool tum = ImGui::BeginTabItem("Bütün replikler"); iz("tum");
             if (tum) {
                 ImGui::TextColored(SARI, "Dikkat: henüz duymadığın replikler de burada, sonrasının sürprizini bozabilir.");
@@ -734,7 +1111,8 @@ static void ciz() {
                 static std::vector<int> bulunan; static std::string onceki = "\x01"; static size_t adet = 0; std::string a = kucuk(g_ara);
                 if (a != onceki || adet != g_satir.size()) {
                     onceki = a; adet = g_satir.size(); bulunan.clear();
-                    for (int i = 0; i < (int)adet; i++) { auto& s = g_satir[i]; if (a.empty() || kucuk(s.ses + " " + s.konusan + " " + s.tr + " " + s.en).find(a) != std::string::npos) bulunan.push_back(i); }
+                    // altyazısız konuşmalar (0.7, metinsiz satır, ~3.000) ancak aranınca (ses adıyla) listelenir: boş listeyi doldurmasın
+                    for (int i = 0; i < (int)adet; i++) { auto& s = g_satir[i]; if (a.empty() ? !altyazisiz(s) : kucuk(s.ses + " " + s.konusan + " " + s.tr + " " + s.en).find(a) != std::string::npos) bulunan.push_back(i); }
                 }
                 soluk("%d replik", (int)bulunan.size());
                 ImGuiListClipper c; c.Begin((int)bulunan.size());
@@ -748,8 +1126,11 @@ static void ciz() {
         auto i = g_dizin.find(kucuk(g_secili));
         if (i != g_dizin.end()) ayrinti(g_satir[i->second]); else soluk("Soldan bir replik seç.");
         ImGui::EndChild();
+        isim_satiri();                              // alt satırın EN BAŞI: isim · durum · bekleyen · Hepsini gönder
         if (g_caliyor && (g_cal_banka ? (g_fsb_caliyor != 0 || GetTickCount64() - g_cal_an < 800) : GetTickCount64() < g_caliyor_bitis)) ImGui::TextColored(YESIL, "Çalıyor");
-        else soluk("%s", g_durum.empty() ? "Kararlar hemen kaydedilir. Esc: oyunun menüsüne dön." : g_durum.c_str());
+        else if (!g_durum.empty()) soluk("%s", g_durum.c_str());
+        else if (alt_sigar("Kararlar hemen kaydedilir. Esc: oyunun menüsüne dön.")) soluk("Kararlar hemen kaydedilir. Esc: oyunun menüsüne dön.");
+        else soluk("Esc: menüye dön");
         gonderim_satiri();                          // adres varsa: bekleyen / gönderilen + "Hepsini gönder"
         ReleaseSRWLockShared(&g_vk);
     }
@@ -822,14 +1203,16 @@ static void girisi_ver() {                          // fare konumu/düğmesi do�
         else if (ImGuiKey k = tus(x.tus)) io.AddKeyEvent(k, x.bas);
     }
 }
-// ROZET: oyunun ilk 30 sn'sinde sol üstte küçük yazı (mod çalışıyor, tuşlar). Yayın yapan oyuncunun ekranında sürekli durmasın.
-// Tuş adları klavye tuşu gibi sarı kutuda (göze çarpsın), öteki yazı beyaz.
+// ROZET: pencere kapalıyken sol üstte küçük yazı. Modülün çalıştığı görünsün + son 8 sn içinde çalan repliğin kim
+// olduğu ve Türkçe olup olmadığı.
 static ULONGLONG g_ilk_kare = 0;
 static void rozet() {
-    if (GetTickCount64() - g_ilk_kare > 30000) return;
+    // Oyun açılınca ilk 30 sn (yayın yapan oyuncunun ekranında sürekli yazı durmasın).
+    if (g_kip == KIP_KAPALI || GetTickCount64() - g_ilk_kare > 30000) return;     // kapalı kipte mod görünmez
+    // Tuş adları klavye tuşu gibi sarı kutuda, yazı beyaz
     auto* c = ImGui::GetForegroundDrawList(); float p = ImGui::GetFontSize() * 0.4f, px = p * 0.9f, py = p * 0.25f;
     struct Parca { std::string t; bool tus; };
-    const Parca parca[] = {{"Türkçe dublaj geri bildirimi:   bozuk sesi işaretle ", false}, {g_tus_adi, true}, {"     liste: ", false}, {"Esc", true}, {" menüsünde", false}};
+    const Parca parca[] = {{gorunum_altyazi() ? "Türkçe altyazı geri bildirimi:   hatalı altyazıyı işaretle " : "Türkçe dublaj geri bildirimi:   bozuk ya da Türkçe olmayan sesi işaretle ", false}, {g_tus_adi, true}, {"     liste: ", false}, {"Esc", true}, {" menüsünde", false}};
     float gen = 0; for (auto& q : parca) gen += ImGui::CalcTextSize(q.t.c_str()).x + (q.tus ? px * 2 : 0);
     float h = ImGui::GetTextLineHeight(); ImVec2 k(p * 2, p * 2);
     c->AddRectFilled(k, ImVec2(k.x + gen + p * 2, k.y + h + p * 1.6f), IM_COL32(10, 12, 16, 200), 5);
@@ -841,34 +1224,67 @@ static void rozet() {
         else { c->AddText(ImVec2(x, y), IM_COL32(235, 235, 235, 235), q.t.c_str()); x += w; }
     }
 }
-// ── 6b) İŞARET TUŞU: savaş anında tek tuşla işaretle, sonra panelde kontrol et ──────────────────────────────────────
-// Tab (ini: isaret_tusu=) → o an çalan ya da son 5 sn içinde biten replik "sorunlu" işaretlenir. Oyun durmaz, menü açılmaz.
-// Aynı repliğe 3 sn içinde tekrar basmak işareti geri alır (yanlış basma). Altyazının üstünde 3 sn kırmızı X + replik metni.
-// Oyunda Türkçesi olmayan (İngilizce çalan) replik işaretlenmez; yalnız bildirim çıkar.
+// Oyunun son karesini (bizim yazılarımız çizilmeden ÖNCE) 640 genişliğe kutu ortalamasıyla küçült → yazıcı iş
+// parçacığına ver. Tab (ini: isaret_tusu=) → o an çalan ya da son 5 sn içinde biten replik "sorunlu" işaretlenir. Oyun
+// durmaz, menü açılmaz. Aynı repliğe 3 sn içinde tekrar basmak işareti geri alır (yanlış basma). Altyazının üstünde 3
+// sn kırmızı X + replik metni. KİP: dublajda işaretlenen SES (oyunda çalan sürüm), altyazıda ALTYAZI METNİ (sürüm 0);
+// kapalıda tuş hiçbir şey yapmaz.
 struct IsaretBildirim { std::string ses, baslik, metin; bool kaldirildi = false; ULONGLONG an = 0; };
 static IsaretBildirim g_ib;                          // son işaret bildirimi (yalnız çizim iş parçacığı)
+static bool kanal_caliyor_mu(void* ch) {
+    if (!ch || !f_caliyor) return false;
+    __try { bool c = false; return f_caliyor(ch, &c) == 0 && c; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static Calan isaret_adayi(ULONGLONG su) {
+    std::vector<Calan> aday;
+    AcquireSRWLockShared(&g_ck);
+    for (auto& x : g_calan) if (x.ses.empty() || x.ses[0] != '#') {
+        aday.push_back(x); if (aday.size() >= 32) break;
+    }
+    ReleaseSRWLockShared(&g_ck);
+    for (auto& c : aday) {
+        bool caliyor = c.kanal && kanal_caliyor_mu(c.kanal);
+        if (caliyor || su <= c.an + c.ms + c.dur_toplam + 5000) return c;
+    }
+    return {};
+}
 static void isaretle() {
-    AcquireSRWLockShared(&g_ck); Calan c = g_calan.empty() ? Calan{"", 0, 0, 0} : g_calan.front(); ReleaseSRWLockShared(&g_ck);
+    if (g_kip == KIP_KAPALI) return;
     ULONGLONG su = GetTickCount64(); IsaretBildirim b; b.an = su;
-    std::string ses, metin; int v = 0; bool bulundu = false;
-    if (!c.ses.empty() && su <= c.an + c.ms + 5000) {
+    Calan c = isaret_adayi(su);
+    std::string ses, metin; int v = 0; bool bulundu = false, alt = altyazi_kipi(c.tr), metinsiz = false;
+    if (!c.ses.empty()) {
         AcquireSRWLockShared(&g_vk); auto i = g_dizin.find(kucuk(c.ses));
-        if (i != g_dizin.end()) { const Satir& s = g_satir[i->second]; v = oyundaki(s); ses = s.ses; metin = s.tr.empty() ? s.en : s.tr; bulundu = true; }
+        if (i != g_dizin.end()) { const Satir& s = g_satir[i->second]; v = oyundaki(s); ses = s.ses; metin = s.tr.empty() ? s.en : s.tr; bulundu = true; metinsiz = s.video || altyazisiz(s); }
         ReleaseSRWLockShared(&g_vk);
     }
+    // Listede olmayan KONUŞMA (vo_) da bildirilebilir (dublaj kipinde): adıyla "eksik" yazılır, metni yok.
+    if (!bulundu && !c.ses.empty() && (!_strnicmp(c.ses.c_str(), "vo_", 3) || !_strnicmp(c.ses.c_str(), "video_", 6))) { ses = c.ses; bulundu = true; c.tr = 0; metinsiz = true; }
     if (!bulundu) { b.baslik = "Şu an işaretlenecek replik yok"; g_ib = b; gunluk("isaret: replik yok"); return; }
-    // Türkçesi kurulu olmayan replikte sürüm 0 olur: işaret hiçbir kartta görünmez, kaldırılamaz, sunucuya anlamsız satır gider
-    if (!v) { b.baslik = "Bu replik henüz Türkçe değil (İngilizce çalıyor)"; b.metin = metin; g_ib = b; gunluk("isaret: Turkcesi yok %s", ses.c_str()); return; }
+    // ALTYAZI: değerlendirilen metin → sürüm 0, sesin Türkçe olup olmadığına bakılmaz. DUBLAJ: Türkçesi çalmayan replik
+    // (Türkçe bankadan gelmedi ya da kurulu sürümü yok) SES işareti almaz (sürümsüz olurdu, hiçbir kartta görünmez) ama
+    // YOK SAYILMAZ: "dublajı eksik" diye işaretlenir (kayıt eksik, sürüm 0). Altyazısındaki hata panelden sürüm 0 ile
+    // bildirilir.
+    if (alt && !metinsiz) v = 0;
+    else if (metinsiz || !c.tr || !v) {
+        bool vardi = eksik_mi(ses);
+        bool geri = vardi && g_ib.ses == ses && !g_ib.kaldirildi && su - g_ib.an < 3000;
+        b.ses = ses; b.metin = metin.empty() ? ses : metin;
+        if (vardi && !geri) { b.baslik = "Zaten dublajı eksik diye işaretli  (" + g_tus_adi + ": geri al)"; g_ib = b; return; }
+        if (!karar_yaz(ses, geri ? "eksik_geri" : "eksik", 0)) { b.baslik = "KAYDEDİLEMEDİ"; g_ib = b; return; }
+        b.kaldirildi = geri; b.baslik = geri ? "Eksik dublaj işareti kaldırıldı" : "Türkçe değil: dublajı eksik diye işaretlendi  (" + g_tus_adi + ": geri al)";
+        g_ib = b; gunluk("eksik%s: %s%s", geri ? " geri" : "", ses.c_str(), c.tr ? "" : " (Turkce bankadan calmadi)"); return;
+    }
     bool vardi = g_rapor[anahtar(ses, v)].isaret;
     bool geri = vardi && g_ib.ses == ses && !g_ib.kaldirildi && su - g_ib.an < 3000;
     b.ses = ses; b.metin = metin;
     if (vardi && !geri) { b.baslik = "Zaten işaretli  (" + g_tus_adi + ": geri al)"; g_ib = b; return; }
     if (!karar_yaz(ses, geri ? "isaret_geri" : "isaret", v)) { b.baslik = "KAYDEDİLEMEDİ"; g_ib = b; return; }
-    b.kaldirildi = geri; b.baslik = geri ? "İşaret kaldırıldı" : "Sorunlu olarak işaretlendi  (" + g_tus_adi + ": geri al)";
-    g_ib = b; gunluk("isaret%s: %s v%03d", geri ? " geri" : "", ses.c_str(), v);
+    b.kaldirildi = geri; b.baslik = geri ? "İşaret kaldırıldı" : std::string(alt ? "Altyazı sorunlu" : "Sorunlu") + " olarak işaretlendi  (" + g_tus_adi + ": geri al)";
+    g_ib = b; gunluk("isaret%s: %s %s v%03d", geri ? " geri" : "", ses.c_str(), alt ? "altyazi" : "ses", v);
 }
 static void isaret_ciz() {                          // altyazının biraz üstü, ortada
-    ULONGLONG su = GetTickCount64(); if (!g_ib.an || su - g_ib.an > 3000) return;
+    ULONGLONG su = GetTickCount64(); if (g_kip == KIP_KAPALI || !g_ib.an || su - g_ib.an > 3000) return;
     ImVec2 e = ImGui::GetIO().DisplaySize; auto* c = ImGui::GetForegroundDrawList(); ImFont* f = ImGui::GetFont();
     float yb = ImGui::GetFontSize() * 1.1f, p = ImGui::GetFontSize() * 0.6f, x = yb * 1.1f;      // x: çarpı işaretinin boyu
     std::string m = g_ib.metin.empty() ? "" : "\"" + kisalt(g_ib.metin, 90) + "\"";
@@ -894,16 +1310,21 @@ static int tus_coz(std::string a) {                 // ini'deki tuş adı → Wi
     return 0;
 }
 
-// ── 6c) GÖNDERİM: mod işaretleri kendisi gönderir, oyuncu dosya yüklemez ──────────────────────────────────────────
-// ini: gonder=<adres>. Adres yoksa HİÇBİR ŞEY gönderilmez.
-// kararlar.tsv yalnız eklenir → gönderim = "nereye kadar gönderildi" sayacı (gonderildi.txt, bayt). Bir satır ancak
-// BEKLEME kadar eskiyince gider (savaşta yanlış işareti panelden kaldırma fırsatı); "Gönder" / "Hepsini gönder" beklemeyi atlar.
-// Giden: oyun, oyuncu numarası (rastgele, oyuncu.txt), mod sürümü, paket adı + isaret / isaret_geri / rapor / iyi satırları.
-// Ad, hesap, makine bilgisi YOK.
+// ini: gonder=<adres>. Adres yoksa HİÇBİR ŞEY gönderilmez. kararlar.tsv yalnız eklenir → gönderim = "nereye kadar
+// gönderildi" sayacı (gonderildi.txt, bayt). Bir satır ancak BEKLEME kadar eskiyince gider (savaşta yanlış işareti
+// panelden kaldırma fırsatı); "Şimdi gönder" beklemeyi atlar. Giden: oyuncu numarası (rastgele, oyuncu.txt), mod
+// sürümü, paket sürümü + işaret/rapor satırları; oyuncu KENDİ yazdıysa isim (0.8). Hesap adı, makine bilgisi YOK. İSİM:
+// ayrıntılı panelin üstündeki hane. Yeri oyuncu.txt'nin yanında isim.txt; boşsa dosya da başlık satırı da yok. Çizim iş
+// parçacığı yazar, yardımcı saklar + yollar.
+static SRWLOCK g_isim_k = SRWLOCK_INIT; static std::string g_ad; static volatile LONG g_ad_kirli = 0; static const size_t AD_BAYT = 48;
+static std::string ad_temiz(const std::string& h) { // sekme / satır sonu / denetim karakteri → boşluk (başlık satırı bozulmasın), baş ve son boşluk atılır, harf ortasından kesilmez
+    std::string o; for (char ch : h) { char c = (unsigned char)ch < 0x20 || ch == 0x7F ? ' ' : ch; if (c != ' ' || (!o.empty() && o.back() != ' ')) o += c; }
+    size_t n = AD_BAYT; if (o.size() > n) { while (n && ((unsigned char)o[n] & 0xC0) == 0x80) n--; o.resize(n); }
+    while (!o.empty() && o.back() == ' ') o.pop_back(); return o;
+}
 static std::wstring g_adres; static std::string g_oyuncu, g_paket = "?"; static const int BEKLEME_SN = 600;
 static volatile LONG g_simdi = 0, g_bekleyen = 0, g_gonderilen = 0, g_gonder_hata = 0;
-// Sayaç önce geçici dosyaya yazılır, sonra gonderildi.txt'nin yerine taşınır: yazma yarıda kalırsa (oyun kapanırsa) eski sayaç
-// silinmiş olmaz (sayaç kaybolursa bütün satırlar yeniden gönderilirdi).
+static volatile LONG g_gonder_tur = 0;              // "Gönder"le tetiklenen gönderim geçişi her bittiğinde artar (menüdeki sonuç yazısı buna bakar)
 static void gonderildi_yaz(const std::string& deger) {
     DeleteFileW((g_veri + L"gonderildi.tmp").c_str()); ekle(L"gonderildi.tmp", deger);
     MoveFileExW((g_veri + L"gonderildi.tmp").c_str(), (g_veri + L"gonderildi.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -914,7 +1335,7 @@ static ULONGLONG zaman_sn(const std::string& d) {   // "YYYY-MM-DD HH:MM:SS" (ye
     FILETIME f; if (!SystemTimeToFileTime(&t, &f)) return 0; return (((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000000ULL;
 }
 static ULONGLONG simdi_sn() { SYSTEMTIME t; GetLocalTime(&t); FILETIME f; SystemTimeToFileTime(&t, &f); return (((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000000ULL; }
-static bool post(const std::string& govde) {        // WinHTTP: https POST, text/plain. 200 ya da 302 (yönlendirme) = alındı
+static bool post(const std::string& govde) {        // WinHTTP: https POST, text/plain. 200 ya da 302 (Apps Script yönlendirmesi) = alındı
     URL_COMPONENTS u{}; u.dwStructSize = sizeof u; wchar_t ana[256], yol[1024]; u.lpszHostName = ana; u.dwHostNameLength = 256; u.lpszUrlPath = yol; u.dwUrlPathLength = 1024;
     if (!WinHttpCrackUrl(g_adres.c_str(), 0, 0, &u)) return false;
     bool ok = false; HINTERNET o = WinHttpOpen(L"TurkceDublaj-GeriBildirim", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
@@ -926,7 +1347,7 @@ static bool post(const std::string& govde) {        // WinHTTP: https POST, text
         if (WinHttpSendRequest(q, L"Content-Type: text/plain; charset=utf-8", (DWORD)-1, (void*)govde.data(), (DWORD)govde.size(), (DWORD)govde.size(), 0) && WinHttpReceiveResponse(q, nullptr)) {
             DWORD k = 0, n = sizeof k; WinHttpQueryHeaders(q, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &k, &n, nullptr);
             ok = k == 200 || k == 302; if (!ok) gunluk("gonderim: sunucu %lu dedi", k);
-            if (k == 200) {   // sunucu reddettiği satırlar için de 200 döner; yanıtın içi okunur (alinan/reddedilen/nedenler)
+            if (k == 200) {                         // yanıtın içi okunur (alinan/reddedilen/nedenler)
                 std::string y; DWORD var = 0;
                 while (WinHttpQueryDataAvailable(q, &var) && var && y.size() < 4096) { std::string p(var, 0); DWORD o2 = 0; if (!WinHttpReadData(q, &p[0], var, &o2) || !o2) break; y.append(p.data(), o2); }
                 size_t a = y.find("\"alinan\":"), r = y.find("\"reddedilen\":"), n = y.find("\"nedenler\":");
@@ -939,8 +1360,10 @@ static bool post(const std::string& govde) {        // WinHTTP: https POST, text
     }
     if (b) WinHttpCloseHandle(b); if (o) WinHttpCloseHandle(o); return ok;
 }
-static void gonderim_adimi() {                      // yardımcı iş parçacığı: her 200 ms çağrılır, 60 sn'de bir (ya da "Gönder"de) bakar
+static void gonderim_adimi() {                      // yardımcı iş parçacığı: her 200 ms çağrılır, 60 sn'de bir (ya da "Şimdi gönder"de) bakar
     static ULONGLONG son = 0; ULONGLONG t = GetTickCount64(); bool hemen = InterlockedExchange(&g_simdi, 0) != 0;
+    struct Bitti { bool h; ~Bitti() { if (h) InterlockedIncrement(&g_gonder_tur); } } bitti{hemen};   // hangi satırdan çıkılırsa çıkılsın; g_gonderilen / g_gonder_hata bundan ÖNCE yazılmış olur
+    if (g_kip == KIP_KAPALI) return;                // kapalı kipte hiçbir şey gitmez (bekleyen satırlar kip açılınca gider)
     if (g_adres.empty() || (!hemen && t - son < 60000)) return;
     son = t;
     std::string ic, o; oku(g_veri + L"gonderildi.txt", o); size_t yer = (size_t)_strtoui64(o.c_str(), nullptr, 10);
@@ -948,30 +1371,52 @@ static void gonderim_adimi() {                      // yardımcı iş parçacı�
     std::string giden; size_t bitis = yer, b = yer; LONG bekleyen = 0; ULONGLONG su = simdi_sn(); bool dur = false;
     for (size_t n; (n = ic.find('\n', b)) != std::string::npos; b = n + 1) {
         std::string l = ic.substr(b, n - b); satir_sonu(l); auto p = bol(l, '\t'); if (p.size() < 4) { if (!dur) bitis = n + 1; continue; }
-        if (p[2] != "isaret" && p[2] != "isaret_geri" && p[2] != "rapor" && p[2] != "iyi") { if (!dur) bitis = n + 1; continue; }   // başka türler gitmez
+        if (p[2] != "isaret" && p[2] != "isaret_geri" && p[2] != "rapor" && p[2] != "iyi" && p[2] != "eksik" && p[2] != "eksik_geri") { if (!dur) bitis = n + 1; continue; }
         if (dur || (!hemen && su < zaman_sn(p[0]) + BEKLEME_SN)) { dur = true; bekleyen++; continue; }   // sıra bozulmasın: ilk bekleyende dur
         giden += l + "\n"; bitis = n + 1;
     }
     InterlockedExchange(&g_bekleyen, bekleyen);
     if (giden.empty()) { if (bitis != yer) { gonderildi_yaz(std::to_string(bitis)); } return; }
-    std::string govde = std::string("oyun\t") + OYUN + "\noyuncu\t" + g_oyuncu + "\nmod\t" + MOD_SURUM + "\npaket\t" + g_paket + "\n---\n" + giden;
+    AcquireSRWLockShared(&g_isim_k); std::string ad = g_ad; ReleaseSRWLockShared(&g_isim_k);
+    std::string govde = std::string("oyun\t") + OYUN + "\noyuncu\t" + g_oyuncu + "\nmod\t" + MOD_SURUM + "\npaket\t" + g_paket + (ad.empty() ? "" : "\nad\t" + ad) + "\n---\n" + giden;
     if (post(govde)) {
         gonderildi_yaz(std::to_string(bitis));
         LONG k = 0; for (char ch : giden) k += ch == '\n'; InterlockedExchangeAdd(&g_gonderilen, k); InterlockedExchange(&g_gonder_hata, 0); gunluk("gonderildi: %ld satir", k);
     } else { InterlockedExchange(&g_gonder_hata, 1); InterlockedExchange(&g_bekleyen, bekleyen + 1); }
 }
-// OYUNCU NUMARASI: rastgele, bir kez üretilir ("r" + 16 onaltılık hane). Hesap / makine bilgisi OKUNMAZ. Yeri
-// %LOCALAPPDATA%\TurkceDublaj\oyuncu.txt: modu silip yeniden kuran aynı numarayla gelir (aynı kişi iki kez sayılmaz). Klasör
-// açılamazsa veri klasörü; sınamada hep veri klasörü. Veri klasöründe eski bir oyuncu.txt varsa o taşınır.
-static std::wstring oyuncu_yolu() {
+// OYUNCU NUMARASI: rastgele, bir kez üretilir. Hesap / makine bilgisi OKUNMAZ. Yeri
+// %LOCALAPPDATA%\TurkceDublaj\oyuncu.txt: modu silip yeniden kuran ya da başka oyunumuzun modunu kuran aynı numarayla
+// gelir (aynı kişi iki kez sayılmaz). Klasör açılamazsa veri klasörü. Sınamada hep veri klasörü. Eski sürümün veri
+// klasöründeki oyuncu.txt'si varsa o taşınır.
+static std::wstring oyuncu_yolu(const wchar_t* dosya = L"oyuncu.txt") {
     wchar_t y[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", y, MAX_PATH);
-    if (g_sina || !n || n >= MAX_PATH - 40) return g_veri + L"oyuncu.txt";
+    if (g_sina || !n || n >= MAX_PATH - 40) return g_veri + dosya;
     std::wstring k = std::wstring(y) + L"\\TurkceDublaj"; CreateDirectoryW(k.c_str(), nullptr);
-    if (GetFileAttributesW(k.c_str()) == INVALID_FILE_ATTRIBUTES) return g_veri + L"oyuncu.txt";
-    return k + L"\\oyuncu.txt";
+    if (GetFileAttributesW(k.c_str()) == INVALID_FILE_ATTRIBUTES) return g_veri + dosya;
+    return k + L"\\" + dosya;
+}
+static void ad_adimi() {                            // yardımcı iş parçacığı: isim değiştiyse dosyaya yaz (silindiyse dosyayı kaldır)
+    if (!InterlockedExchange(&g_ad_kirli, 0)) return;
+    AcquireSRWLockShared(&g_isim_k); std::string ad = g_ad; ReleaseSRWLockShared(&g_isim_k); std::wstring y = oyuncu_yolu(L"isim.txt");
+    if (ad.empty()) { DeleteFileW(y.c_str()); return; }
+    HANDLE f = CreateFileW(y.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(f, ad.data(), (DWORD)ad.size(), &w, nullptr); CloseHandle(f); }
+}
+static bool alt_sigar(const char* yazi) {           // alt satırda durum yazısı + gönderim yazısı + düğme yan yana sığar mı (dar pencerede kısası yazılır)
+    return ImGui::GetContentRegionAvail().x > ImGui::CalcTextSize(yazi).x + ImGui::GetFontSize() * (g_adres.empty() ? 10 : 34);
+}
+static void isim_satiri() {                         // ayrıntılı panelin alt satırının en başı (adres varsa): isteğe bağlı isim
+    if (g_adres.empty()) return;
+    static char y[AD_BAYT + 1]; static bool ilk = true; if (ilk) { ilk = false; AcquireSRWLockShared(&g_isim_k); strncpy(y, g_ad.c_str(), AD_BAYT); ReleaseSRWLockShared(&g_isim_k); }
+    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Kullanıcı:"); ImGui::SameLine(); ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
+    if (ImGui::InputTextWithHint("##isim", "isteğe bağlı", y, sizeof y)) { std::string t = ad_temiz(y); AcquireSRWLockExclusive(&g_isim_k); g_ad = t; ReleaseSRWLockExclusive(&g_isim_k); InterlockedExchange(&g_ad_kirli, 1); }
+    iz("isim");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("İsteğe bağlı. Yazarsan bildirimin kimden geldiğini biliriz.");
+    ImGui::SameLine(0, ImGui::GetFontSize());
 }
 static void oyuncu_hazirla() {
     std::wstring yol = oyuncu_yolu(); std::string o;
+    if (oku(oyuncu_yolu(L"isim.txt"), o)) { std::string t = ad_temiz(o); AcquireSRWLockExclusive(&g_isim_k); g_ad = t; ReleaseSRWLockExclusive(&g_isim_k); } o.clear();
     if (oku(yol, o) && o.size() >= 17 && o[0] == 'r') { g_oyuncu = o.substr(0, 17); return; }
     if (yol != g_veri + L"oyuncu.txt" && oku(g_veri + L"oyuncu.txt", o) && o.size() >= 17 && o[0] == 'r') g_oyuncu = o.substr(0, 17);
     else {
@@ -981,49 +1426,59 @@ static void oyuncu_hazirla() {
     HANDLE f = CreateFileW(yol.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(f, g_oyuncu.data(), (DWORD)g_oyuncu.size(), &w, nullptr); CloseHandle(f); }
 }
-// Dinlenip İŞARETLENMEYEN replik "iyi" sayılır: "Gönder"e basılınca "iyi" yazılır ve sunucuya gider. TEKRAR GÖNDERME YOK: "iyi"
-// bir (replik, sürüm) için bir kez yazılır (kararlar.tsv'den geri okunur), gönderim sayacı (gonderildi.txt) aynı satırı ikinci
-// kez yollamaz; sunucu da (oyuncu numarası, ses, sürüm) başına SON kaydı sayar. Çağıran g_vk'yı okuyabilir durumda olmalı.
-static int iyileri_yaz(const std::vector<std::string>& sesler) {
+// Dinlenip İŞARETLENMEYEN replik "iyi" sayılır. TEKRAR GÖNDERME YOK: "iyi" bir (replik, sürüm) için bir kez yazılır
+// (kararlar.tsv'den geri okunur), gönderim sayacı (gonderildi.txt) aynı satırı ikinci kez yollamaz; sunucu da (oyuncu
+// numarası, ses, sürüm) başına SON kaydı sayar. Çağıran g_vk'yı okuyabilir durumda olmalı. Giriş: (ses, altyazı olarak
+// mı değerlendirildi): altyazıda "iyi" sürüm 0 ile yazılır (iyi bulunan altyazı metni), dublajda oyunda çalan ses
+// sürümüyle.
+typedef std::vector<std::pair<std::string, bool>> Duyulanlar;
+static int iyileri_yaz(const Duyulanlar& sesler) {
     int n = 0;
     for (auto& ad : sesler) {
-        auto i = g_dizin.find(kucuk(ad)); if (i == g_dizin.end()) continue;
-        const Satir& s = g_satir[i->second]; int v = oyundaki(s); if (!v) continue;
+        auto i = g_dizin.find(kucuk(ad.first)); if (i == g_dizin.end()) continue;
+        const Satir& s = g_satir[i->second]; int v = ad.second ? 0 : oyundaki(s); if (!ad.second && !v) continue;
         Rapor r = g_rapor[anahtar(s.ses, v)]; if (r.isaret) continue;
         if (!r.iyi && karar_yaz(s.ses, "iyi", v)) n++;
     }
     if (!g_adres.empty()) { InterlockedExchange(&g_simdi, 1); SetEvent(g_cal_olay); }
     return n;
 }
-static void gonderim_satiri() {                     // pencerenin en altı: "Hepsini gönder" (+ adres varsa gönderim durumu)
+static void gonderim_satiri() {                     // pencerenin en altı: "hepsini gönder" (+ adres varsa gönderim durumu)
     LONG b = g_bekleyen, g = g_gonderilen; char y[200] = "";
     if (!g_adres.empty()) {
         if (g_gonder_hata) sprintf(y, "   |   Gönderilemedi (internet?), %ld satır sırada; sonra yeniden denenir.", b);
         else sprintf(y, "   |   Gönderilmeyi bekleyen: %ld  ·  bu oturumda gönderilen: %ld", b, g);
-        ImGui::SameLine(); ImGui::AlignTextToFramePadding(); ImGui::TextColored(g_gonder_hata ? SARI : SOLUK, "%s", y);
+        ImGui::SameLine(); float kalan = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Hepsini gönder").x - ImGui::GetFontSize() * 2;
+        if (ImGui::CalcTextSize(y).x > kalan) sprintf(y, g_gonder_hata ? "|  Gönderilemedi: %ld" : "|  Bekleyen: %ld", b);
+        if (ImGui::CalcTextSize(y).x <= kalan) { ImGui::AlignTextToFramePadding(); ImGui::TextColored(g_gonder_hata ? SARI : SOLUK, "%s", y); }
+        else ImGui::NewLine();
     }
     ImGui::SameLine();
-    if (dugme("Hepsini gönder", "simdi_gonder")) {   // ciz() g_vk'yı okuma kilidiyle tutuyor
-        notlari_yaz(); AcquireSRWLockShared(&g_ck); std::vector<std::string> hepsi; for (auto& c : g_calan) hepsi.push_back(c.ses); ReleaseSRWLockShared(&g_ck);
+    bool bas = dugme("Hepsini gönder", "simdi_gonder"); if (g_sina) g_yer["simdi_gonder|sag"] = ImVec2(ImGui::GetItemRectMax().x, ImGui::GetWindowPos().x + ImGui::GetWindowSize().x);
+    if (bas) {                                      // ciz() g_vk'yı okuma kilidiyle tutuyor
+        notlari_yaz(); AcquireSRWLockShared(&g_ck); Duyulanlar hepsi;      // dublajda Türkçe çalmayan replik gitmez; altyazıda duyulan her replik
+        for (auto& c : g_calan) { bool alt = altyazi_kipi(c.tr); if (alt || c.tr) hepsi.push_back({c.ses, alt}); } ReleaseSRWLockShared(&g_ck);
         int n = iyileri_yaz(hepsi); char d[120]; sprintf(d, g_adres.empty() ? "İşlendi: %d yeni replik \"iyi\" diye kaydedildi" : "%d yeni replik \"iyi\" diye eklendi, gönderiliyor...", n); g_durum = d;
     }
 }
 
-// ── 6d) MENÜ KATMANI ──────────────────────────────────────────────────────────────────────────────────────────────
-// Oyunun Esc menüsü açıkken sağ üstte, pencere çerçevesi OLMADAN yarı saydam satırlar: SON 10 DİNLENEN replik.
-//   [✓|×]  tek düğme, iki yarım: geçerli olan renkli, öteki silik; basınca öbürüne geçer. Dinlenip işaretlenmeyen = ✓ (iyi sayılır).
-//   ▶ Türkçesini çal · EN İngilizcesini çal (dosyası varsa).
-//   Fare üstündeki satır parlar ve sola doğru uzar, ötekiler soluklaşır. Altta iki küçük düğme: Ayrıntılı panel · Gönder.
-//   Gönder: listede GÖRÜNENLER — ✓ olanlar "iyi" diye yazılır (iyileri_yaz), × olanlar zaten kayıtlı; adres varsa hemen gider.
-// Fare ancak Tab ile bize geçince tıklanır (g_menu_fare; bkz. dosyanın başı).
+// Oyunun Esc menüsü açıkken sağ üstte, pencere çerçevesi OLMADAN yarı saydam satırlar: SON 8 DİNLENEN replik. [✓|×] 
+// tek düğme, iki yarım: geçerli olan renkli, öteki silik; basınca öbürüne geçer. Dinlenip işaretlenmeyen = ✓ (iyi
+// sayılır). Fare üstündeki satır parlar ve sola doğru uzar, ötekiler soluklaşır. Altta iki küçük düğme: Ayrıntılı panel
+// · Gönder. Gönder: listede GÖRÜNENLER — ✓ olanlar iyi/onay diye yazılır (iyileri_yaz), × olanlar zaten kayıtlı; adres
+// varsa hemen gider. Fare ancak Tab ile bize geçince tıklanır (g_menu_fare; bkz. KİP: ALTYAZI kipinde satır = konuşan +
+// Türkçe altyazı, ▶ ve "ses n/m" YOK (ses İngilizce), [✓|×] ve Gönder sürüm 0 ile yazar. Altta solda KİP ANAHTARI [
+// Altyazı | Dublaj | Kapalı ]. KAPALI kipte liste yerine tek soluk satır + anahtar.
+static const int MENU_SATIR = 8;                    // Esc listesinde en çok satır
 static std::string g_menu_calan;                    // "ses|tr" ya da "ses|en": hangi düğme çalıyor (vurgu için)
 static std::string g_menu_bilgi; static ULONGLONG g_menu_bilgi_bitis = 0;   // Gönder'den sonraki kısa bilgi
-// "Gönder"in SONUCU: basıldığı andaki gönderilen satır sayısı; sunucu kabul edince (g_gonderilen artınca) yazı "Gönderildi"ye
-// döner. -1 = bekleyen sonuç yok.
-static LONG g_gonder_taban = -1;
+// "Gönder"in SONUCU: basıldığı andaki gönderilen satır sayısı; sunucu kabul edince (g_gonderilen artınca) yazı
+// "Gönderildi"ye döner. -1 = bekleyen sonuç yok.
+static LONG g_gonder_taban = -1, g_gonder_tur_taban = 0;
+static int g_menu_bilgi_tur = 0;                    // sınama için: 1 gönderiliyor, 2 gönderildi, 3 yeni bir şey yok, 4 işlendi (adres yok), 5 sunucu reddetti
 static void onay_ciz(ImDrawList* c, ImVec2 m, float u, ImU32 renk, float k) { c->AddLine(ImVec2(m.x - u, m.y), ImVec2(m.x - u * 0.3f, m.y + u * 0.7f), renk, k); c->AddLine(ImVec2(m.x - u * 0.3f, m.y + u * 0.7f), ImVec2(m.x + u, m.y - u * 0.7f), renk, k); }
 static void carpi_ciz(ImDrawList* c, ImVec2 m, float u, ImU32 renk, float k) { c->AddLine(ImVec2(m.x - u, m.y - u), ImVec2(m.x + u, m.y + u), renk, k); c->AddLine(ImVec2(m.x - u, m.y + u), ImVec2(m.x + u, m.y - u), renk, k); }
-static bool simge(const std::string& kimlik, int tur, bool etkin, bool vurgu, const char* ipucu, const char* yazi = nullptr) {   // tur: 0 çal, 1 yazılı (EN)
+static bool simge(const std::string& kimlik, int tur, bool etkin, bool vurgu, const char* ipucu, const char* yazi = nullptr) {   // tur: 0 çal, 1 yazılı (EN / ses 2/3)
     float b = ImGui::GetFrameHeight(), g = tur == 1 ? ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize() * 0.72f, FLT_MAX, 0, yazi).x + b * 0.7f : b; ImGui::BeginDisabled(!etkin);
     bool r = ImGui::InvisibleButton(kimlik.c_str(), ImVec2(g, b)); bool ust = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
     ImGui::EndDisabled(); iz(kimlik);
@@ -1035,7 +1490,7 @@ static bool simge(const std::string& kimlik, int tur, bool etkin, bool vurgu, co
     if (ust && ipucu) ImGui::SetTooltip("%s", ipucu);
     return r && etkin;
 }
-// [✓|×]: sorunlu=false → ✓ yanar (kayitli: "iyi" diye gönderilmiş = dolu yeşil; değilse yeşil çerçeve), sorunlu=true → × kırmızı yanar
+// [✓|×]: sorunlu=false → ✓ yanar (kayitli: gönderilmiş/onaylanmış = dolu yeşil; değilse yeşil çerçeve), sorunlu=true → × kırmızı yanar
 static bool durum_dugmesi(const std::string& kimlik, bool sorunlu, bool kayitli) {
     float b = ImGui::GetFrameHeight(); bool r = ImGui::InvisibleButton(kimlik.c_str(), ImVec2(b * 2.1f, b)); bool ust = ImGui::IsItemHovered(); iz(kimlik);
     ImVec2 a = ImGui::GetItemRectMin(), z = ImGui::GetItemRectMax(); float o = (a.x + z.x) / 2, y = (a.y + z.y) / 2, u = b * 0.19f; auto* c = ImGui::GetWindowDrawList();
@@ -1048,6 +1503,18 @@ static bool durum_dugmesi(const std::string& kimlik, bool sorunlu, bool kayitli)
     if (ust) ImGui::SetTooltip("%s", sorunlu ? "Sorunlu diye işaretli. Bas: iyi" : "İyi sayılıyor. Bas: sorunlu diye işaretle");
     return r;
 }
+// [eksik] (0.7): Türkçe çalmayan replikte [✓|×] yerine. [✓|×] ile aynı boy (satırların sağ kenarı hizalı kalsın). İşaretliyse kırmızı
+// dolu, değilse soluk çerçeve. Bas: dublajı eksik / geri al (Tab'ın yazdığının aynısı).
+static bool eksik_dugmesi(const std::string& kimlik, bool isaretli) {
+    float b = ImGui::GetFrameHeight(); bool r = ImGui::InvisibleButton(kimlik.c_str(), ImVec2(b * 2.1f, b)); bool ust = ImGui::IsItemHovered(); iz(kimlik);
+    ImVec2 a = ImGui::GetItemRectMin(), z = ImGui::GetItemRectMax(); auto* c = ImGui::GetWindowDrawList();
+    if (isaretli) c->AddRectFilled(a, z, IM_COL32(235, 90, 82, 255), b * 0.5f);
+    else { c->AddRectFilled(a, z, IM_COL32(255, 255, 255, ust ? 55 : 26), b * 0.5f); c->AddRect(ImVec2(a.x + 1, a.y + 1), ImVec2(z.x - 1, z.y - 1), IM_COL32(235, 90, 82, ust ? 220 : 130), b * 0.5f, 0, 1.4f); }
+    float k = ImGui::GetFontSize() * 0.72f; ImVec2 t = ImGui::GetFont()->CalcTextSizeA(k, FLT_MAX, 0, "eksik");
+    c->AddText(ImGui::GetFont(), k, ImVec2((a.x + z.x - t.x) / 2, (a.y + z.y - t.y) / 2), isaretli ? IM_COL32_WHITE : IM_COL32(255, 255, 255, ust ? 230 : 150), "eksik");
+    if (ust) ImGui::SetTooltip("%s", isaretli ? "Dublajı eksik diye işaretli. Bas: geri al" : "Bu replik Türkçe çalmıyor. Bas: dublajı eksik diye işaretle");
+    return r;
+}
 static std::string sigdir(const std::string& s, float w) {   // metni w piksele sığdır (UTF-8 harfini bölmeden)
     if (ImGui::CalcTextSize(s.c_str()).x <= w) return s;
     size_t n = s.size(); while (n > 0) { n--; while (n && ((uint8_t)s[n] & 0xC0) == 0x80) n--; std::string k = s.substr(0, n) + "…"; if (ImGui::CalcTextSize(k.c_str()).x <= w) return k; }
@@ -1058,18 +1525,73 @@ static bool hap_dugme(const char* kimlik, const char* yazi, float w, float h, Im
     c->AddRectFilled(a, ImVec2(a.x + w, a.y + h), u ? renk_ust : renk, h * 0.5f);
     ImVec2 ts = ImGui::CalcTextSize(yazi); c->AddText(ImVec2(a.x + (w - ts.x) / 2, a.y + (h - ts.y) / 2), IM_COL32_WHITE, yazi); return b;
 }
+// KİP ANAHTARI: yan yana üç bölmeli tek hap düğme, geçerli konum dolu renkli ([✓|×] düğmesinin üslubu). Dil okunamadıysa
+// (BILINMIYOR) Dublaj yalnız ÇERÇEVELİ durur: varsayılan bu ama oyuncu henüz seçmedi (satır satır karar sürüyor); basınca kesinleşir.
+static const struct { int kip; const char* yazi; const char* ipucu; } KIP_KONUM[] = {
+    {KIP_ALTYAZI, "Altyazı", "Yalnız Türkçe altyazı değerlendirilir (ses İngilizce çalıyorsa bunu seç)"},
+    {KIP_DUBLAJ, "Dublaj", "Türkçe ses ve altyazı değerlendirilir"},
+    {KIP_KAPALI, "Kapalı", "Mod kapanır: hiçbir şey göstermez, kaydetmez, göndermez"}};
+static float kip_anahtari_eni() {
+    float g = 0; for (auto& q : KIP_KONUM) g += ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize() * 0.72f, FLT_MAX, 0, q.yazi).x + ImGui::GetFrameHeight() * 0.7f;
+    return g;
+}
+static int kip_anahtari() {                         // imlecin olduğu yere çizer; dönüş: basılan (geçerliden farklı) konumun kipi, yoksa -1
+    float kf = ImGui::GetFontSize() * 0.72f, b = ImGui::GetFrameHeight(); auto* c = ImGui::GetWindowDrawList(); int basilan = -1;
+    ImVec2 a0 = ImGui::GetCursorScreenPos(); c->AddRectFilled(a0, ImVec2(a0.x + kip_anahtari_eni(), a0.y + b), IM_COL32(255, 255, 255, 26), b * 0.5f);
+    int gecerli = g_kip == KIP_BILINMIYOR ? KIP_DUBLAJ : (int)g_kip; ImGui::PushID("kip");
+    for (int i = 0; i < 3; i++) {
+        auto& q = KIP_KONUM[i]; ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(kf, FLT_MAX, 0, q.yazi);
+        if (i) ImGui::SameLine(0, 0);
+        bool r = ImGui::InvisibleButton(KIP_ADI[q.kip], ImVec2(ts.x + b * 0.7f, b)), ust = ImGui::IsItemHovered(); iz(std::string("kip:") + KIP_ADI[q.kip]);
+        ImVec2 a = ImGui::GetItemRectMin(), z = ImGui::GetItemRectMax(); bool bu = q.kip == gecerli;
+        ImDrawFlags kose = i == 0 ? ImDrawFlags_RoundCornersLeft : i == 2 ? ImDrawFlags_RoundCornersRight : ImDrawFlags_RoundCornersNone;
+        ImU32 dolgu = q.kip == KIP_KAPALI ? IM_COL32(128, 132, 140, 235) : IM_COL32(52, 128, 210, 235);
+        if (bu && g_kip != KIP_BILINMIYOR) c->AddRectFilled(a, z, dolgu, b * 0.5f, kose);
+        else if (bu) c->AddRect(ImVec2(a.x + 1, a.y + 1), ImVec2(z.x - 1, z.y - 1), dolgu, b * 0.5f, kose, 1.6f);
+        else if (ust) c->AddRectFilled(a, z, IM_COL32(255, 255, 255, 45), b * 0.5f, kose);
+        c->AddText(ImGui::GetFont(), kf, ImVec2((a.x + z.x - ts.x) / 2, (a.y + z.y - ts.y) / 2), bu ? IM_COL32(242, 242, 242, 255) : IM_COL32(255, 255, 255, ust ? 200 : 115), q.yazi);
+        if (ust) ImGui::SetTooltip("%s", q.ipucu);
+        if (r && q.kip != g_kip) basilan = q.kip;
+    }
+    ImGui::PopID(); return basilan;
+}
+static void kip_yaz() {                             // kip.txt: "<kip>⇥<o anki oyun dili>" (yarım dosya kalmasın: önce geçici ad)
+    DeleteFileW((g_veri + L"kip.tmp").c_str()); ekle(L"kip.tmp", std::string(KIP_ADI[g_kip]) + "\t" + g_dil + "\n");
+    MoveFileExW((g_veri + L"kip.tmp").c_str(), (g_veri + L"kip.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+static void kip_sec(int yeni) {                     // anahtara basıldı (çizim iş parçacığı): kip kesinleşir, diske yazılır
+    // kapalı açıldıysa oyuncu numarası hiç üretilmedi: gönderim başlamadan (kip değişmeden) hazır olsun
+    if (yeni != KIP_KAPALI && !g_adres.empty() && g_oyuncu.empty()) oyuncu_hazirla();
+    int eski = g_kip; InterlockedExchange(&g_kip, yeni); kip_yaz();
+    g_ib = IsaretBildirim(); g_secili.clear();      // eski kipin bildirimi / seçili repliği (sürümü kipe bağlı) kalmasın
+    if (!g_menu_calan.empty()) { cal("", 0); g_menu_calan.clear(); }
+    if (yeni != KIP_KAPALI) g_ilk_kare = GetTickCount64();   // yeni kipin açılış yazısı (hangi tuş neyi işaretler) 30 sn yeniden görünür
+    gunluk("kip degisti: %s -> %s (oyuncu secimi, oyun dili %s)", KIP_ADI[eski], KIP_ADI[yeni], g_dil.empty() ? "okunamadi" : g_dil.c_str());
+}
 static void menu_katmani() {
     ImVec2 e = ImGui::GetIO().DisplaySize; float p = ImGui::GetFontSize(), W = e.x * 0.27f, fh = ImGui::GetFrameHeight(), sh = fh + p * 0.45f, ara = p * 0.28f;
-    ImGui::SetNextWindowPos(ImVec2(e.x - p * 1.4f, e.y * 0.07f), ImGuiCond_Always, ImVec2(1, 0));
+    ImGui::SetNextWindowPos(ImVec2(e.x - p * 1.4f, e.y * 0.025f), ImGuiCond_Always, ImVec2(1, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(p * 0.8f, 0)); ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ara, p * 0.3f));
     std::string ac; bool panel = false; static int ust_satir = -1; int yeni_ust = -1;   // ust_satir: önceki karede farenin üstünde olduğu satır
-    if (ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+    int kip_yeni = -1;                              // anahtara basıldıysa: pencere bittikten sonra uygulanır (kare ortasında kip değişmesin)
+    bool cizilir = ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing);
+    if (cizilir && g_kip == KIP_KAPALI) {
+        // KAPALI: liste, düğme, gönderim yok. Tek soluk satır + anahtar: tespit yanılırsa (yama başka dil yuvasına kurulmuş, Steam kaydı
+        // farklı) oyuncu modu buradan açar. Yazı uzun olabildiği için anahtar hep ALT satırda, ikisi de sağa yaslı (dar pencerede taşmaz).
+        auto* c = ImGui::GetWindowDrawList(); ImU32 renk = IM_COL32(215, 218, 224, g_menu_fare ? 215 : 135);
+        std::string t = "Türkçe geri bildirim modu kapalı (oyun dili: " + (g_dil.empty() ? std::string("bilinmiyor") : g_dil) + ")   "
+                      + (g_menu_fare ? g_tus_adi + " / Esc: oyunun menüsüne dön" : g_tus_adi + ": modu aç");
+        float tw = ImGui::CalcTextSize(t.c_str()).x, gen = std::max(W, tw + p * 0.6f), kw = kip_anahtari_eni(); ImVec2 q = ImGui::GetCursorScreenPos();
+        c->AddText(ImVec2(q.x + gen - tw + 1, q.y + 1), IM_COL32(0, 0, 0, 160), t.c_str()); c->AddText(ImVec2(q.x + gen - tw, q.y), renk, t.c_str());
+        ImGui::Dummy(ImVec2(gen, ImGui::GetTextLineHeight()));
+        q = ImGui::GetCursorScreenPos(); ImGui::SetCursorScreenPos(ImVec2(q.x + gen - kw, q.y + p * 0.15f)); kip_yeni = kip_anahtari();
+    } else if (cizilir) {
         auto* c = ImGui::GetWindowDrawList();
         auto bilgi = [&](const std::string& t, ImU32 renk) {     // zeminsiz, gölgeli yazı
             ImVec2 q = ImGui::GetCursorScreenPos(); c->AddText(ImVec2(q.x + p * 0.6f + 1, q.y + 1), IM_COL32(0, 0, 0, 200), t.c_str());
             c->AddText(ImVec2(q.x + p * 0.6f, q.y), renk, t.c_str()); ImGui::Dummy(ImVec2(W, ImGui::GetTextLineHeight()));
         };
-        {   // BAŞLIK. Tuş adları klavye tuşu gibi sarı kutuda (göze çarpsın)
+        {                                           // BAŞLIK. Tuş adları klavye tuşu gibi renkli kutuda
             ImU32 renk = g_menu_fare ? IM_COL32(120, 190, 255, 255) : IM_COL32(235, 235, 235, 230);
             ImVec2 q = ImGui::GetCursorScreenPos(); float x = q.x + p * 0.6f, y = q.y;
             auto yazi = [&](const std::string& t) { c->AddText(ImVec2(x + 1, y + 1), IM_COL32(0, 0, 0, 200), t.c_str()); c->AddText(ImVec2(x, y), renk, t.c_str()); x += ImGui::CalcTextSize(t.c_str()).x; };
@@ -1078,73 +1600,91 @@ static void menu_katmani() {
                 c->AddRectFilled(ImVec2(x, y - py), ImVec2(x + b.x + px * 2, y + b.y + py), IM_COL32(240, 176, 60, 255), p * 0.3f);
                 c->AddText(ImVec2(x + px, y), IM_COL32(20, 20, 24, 255), t.c_str()); x += b.x + px * 2;
             };
-            yazi("Türkçe dublaj · son dinlenenler"); x += p * 1.6f;
+            yazi(gorunum_altyazi() ? "Türkçe altyazı · son replikler"
+                                   : "Türkçe dublaj · son dinlenenler"); x += p * 1.6f;
             tus(g_tus_adi);
             if (g_menu_fare) { yazi(" / "); tus("Esc"); yazi(": oyunun menüsüne dön"); } else yazi(": listeyi kullan");
             ImGui::Dummy(ImVec2(W, ImGui::GetTextLineHeight() + p * 0.2f));
         }
         AcquireSRWLockShared(&g_ck); auto son = g_calan; ReleaseSRWLockShared(&g_ck);
-        AcquireSRWLockShared(&g_vk); int k = 0; std::vector<std::string> gorunen;
+        AcquireSRWLockShared(&g_vk); int k = 0; Duyulanlar gorunen;
         for (auto& cl : son) {
             auto i = g_dizin.find(kucuk(cl.ses)); if (i == g_dizin.end()) continue;
-            const Satir& s = g_satir[i->second]; int v = oyundaki(s); if (!v) continue;           // oyunda Türkçe çalmayan replik listeye girmez
-            if (k >= 10) break;
+            // ALTYAZI: duyulan her replik (değerlendirilen metin, sürüm 0). DUBLAJ: Türkçe çalmayan replik (Türkçe
+            // bankadan gelmedi ya da kurulu sürümü yok) de listede: ▶ soluk, [✓|×] yerine [eksik]; satıra basınca
+            // panelde altyazısı bildirilir. "Gönder" onu "iyi" saymaz. Altyazısız konuşma (metinsiz satır) listeyi
+            // doldurmasın diye yalnız eksik diye işaretlendiyse görünür.
+            const Satir& s = g_satir[i->second]; bool alt = altyazi_kipi(cl.tr); int v = alt ? 0 : oyundaki(s);
+            bool yok = (!alt && (!cl.tr || !v)) || s.video || altyazisiz(s); if (yok) v = 0;   // eksik_satiri ile aynı (son çalış = cl)
+            if (yok && altyazisiz(s) && !eksik_mi(s.ses)) continue;
+            if (k >= MENU_SATIR) break;
             Rapor rp; { auto q = g_rapor.find(anahtar(s.ses, v)); if (q != g_rapor.end()) rp = q->second; }
-            const Surum* x = surum_bul(s, v); std::string tr = x ? x->dosya : ""; gorunen.push_back(s.ses);
+            const Surum* x = alt || yok ? nullptr : surum_bul(s, v); std::string tr = x ? x->dosya : ""; if (!yok) gorunen.push_back({s.ses, alt});
             ImGui::PushID(k); ImVec2 a = ImGui::GetCursorScreenPos(); bool bu = ust_satir == k, baska = ust_satir >= 0 && !bu;
             float uz = bu ? p * 0.7f : 0;           // üstündeki satır sola doğru uzar
             if (g_menu_fare && ImGui::IsMouseHoveringRect(a, ImVec2(a.x + W, a.y + sh + p * 0.3f), false)) yeni_ust = k;
             c->AddRectFilled(ImVec2(a.x - uz, a.y), ImVec2(a.x + W, a.y + sh), IM_COL32(8, 10, 14, bu ? 240 : baska ? 120 : g_menu_fare ? 205 : 150), sh * 0.5f);
             if (bu) c->AddRect(ImVec2(a.x - uz, a.y), ImVec2(a.x + W, a.y + sh), IM_COL32(120, 190, 255, 200), sh * 0.5f, 0, 1.5f);
-            // sağdaki düğmelerin genişliği: ▶ + (EN) + [✓|×]
-            float kf = ImGui::GetFontSize() * 0.72f;
-            float sag = fh + ara + fh * 2.1f + sh * 0.3f;
+            // sağdaki düğmelerin genişliği: ▶ + (EN) + [✓|×] + (ses n/m); altyazı kipinde ▶ ve ses n/m yok
+            int adet = 0, sira = 0; for (auto& q : s.surumler) if (!q.dosya.empty()) { adet++; if (q.no == v) sira = adet; }
+            char degis[24]; sprintf(degis, "ses %d/%d", sira ? sira : 1, adet ? adet : 1); float kf = ImGui::GetFontSize() * 0.72f;
+            float sag = (alt ? 0 : fh + ara) + fh * 2.1f + sh * 0.3f;
             if (!s.en_wav.empty()) sag += ImGui::GetFont()->CalcTextSizeA(kf, FLT_MAX, 0, "EN").x + fh * 0.7f + ara;
             ImGui::SetCursorScreenPos(ImVec2(a.x + sh * 0.4f - uz, a.y + (sh - fh) / 2));
             if (ImGui::InvisibleButton("satir", ImVec2(W - sh * 0.4f - sag + uz, fh))) ac = s.ses;          // metne basınca ayrıntılı panel o replikte
             iz("menu_satir:" + s.ses);
             {   ImVec2 t0 = ImGui::GetItemRectMin(); float y = t0.y + (fh - ImGui::GetTextLineHeight()) / 2; int al = baska ? 120 : 255;
-                std::string ad = s.konusan.empty() ? "?" : s.konusan, mt = s.tr.empty() ? s.en : s.tr; float aw = ImGui::CalcTextSize(ad.c_str()).x;
+                std::string ad = s.konusan.empty() ? "?" : s.konusan, mt = s.video ? "(video, altyazısı yok)" : altyazisiz(s) ? "(altyazısı yok)" : s.tr.empty() ? s.en : s.tr; float aw = ImGui::CalcTextSize(ad.c_str()).x;
                 c->AddText(ImVec2(t0.x, y), IM_COL32(255, 255, 255, al), ad.c_str());
                 c->AddText(ImVec2(t0.x + aw + p * 0.5f, y), IM_COL32(205, 208, 214, baska ? 100 : bu ? 255 : 210), sigdir(mt, W - sh * 0.4f - sag + uz - aw - p * 0.6f).c_str());
             }
             ULONGLONG su_c = GetTickCount64();
             bool caliyor = g_caliyor && (g_cal_banka ? (g_fsb_caliyor != 0 || su_c - g_cal_an < 800) : su_c < g_caliyor_bitis);
             bool c_tr = caliyor && g_menu_calan == s.ses + "|tr", c_en = caliyor && g_menu_calan == s.ses + "|en";
-            ImGui::SameLine(0, ara);
-            if (simge("menu_cal:" + s.ses, 0, !tr.empty(), c_tr, c_tr ? "Durdur" : "Türkçesini çal")) { if (c_tr) cal("", 0); else { cal(tr, x->sure, s.ses + "|tr"); g_menu_calan = s.ses + "|tr"; } }
+            if (!alt) { ImGui::SameLine(0, ara);    // ▶ yalnız dublajda: altyazı kipinde Türkçe ses yok
+                if (simge("menu_cal:" + s.ses, 0, !tr.empty(), c_tr, c_tr ? "Durdur" : yok ? "Türkçe sesi yok" : "Türkçesini çal")) { if (c_tr) cal("", 0); else { cal(tr, x->sure, s.ses + "|tr"); g_menu_calan = s.ses + "|tr"; } } }
             if (!s.en_wav.empty()) { ImGui::SameLine(0, ara); if (simge("menu_en:" + s.ses, 1, true, c_en, c_en ? "Durdur" : "İngilizcesini çal", "EN")) { if (c_en) cal("", 0); else { cal(s.en_wav, 60, s.ses + "|en"); g_menu_calan = s.ses + "|en"; } } }
             ImGui::SameLine(0, ara);
-            if (durum_dugmesi("menu_durum:" + s.ses, rp.isaret, rp.iyi)) {
-                karar_yaz(s.ses, rp.isaret ? "isaret_geri" : "isaret", v);
+            if (yok) {                              // 0.7: Türkçe çalmayan replik: [eksik] (sürüm 0)
+                if (eksik_dugmesi("menu_eksik:" + s.ses, rp.eksik)) { karar_yaz(s.ses, rp.eksik ? "eksik_geri" : "eksik", 0); gunluk("menu: %s -> %s", s.ses.c_str(), rp.eksik ? "eksik geri" : "eksik"); }
+            } else if (durum_dugmesi("menu_durum:" + s.ses, rp.isaret, rp.onay || rp.iyi)) {
+                if (rp.isaret) karar_yaz(s.ses, "isaret_geri", v);
+                else karar_yaz(s.ses, "isaret", v);
                 gunluk("menu: %s -> %s", s.ses.c_str(), rp.isaret ? "iyi" : "sorunlu");
             }
             ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + sh)); ImGui::Dummy(ImVec2(W, 0));
             ImGui::PopID(); k++;
         }
-        if (!k) bilgi("Henüz Türkçe replik dinlenmedi. Bozuk ses duyunca oyunda " + g_tus_adi + ".", IM_COL32(220, 220, 225, 200));
+        if (!k) bilgi(gorunum_altyazi() ? "Henüz replik duyulmadı. Hatalı altyazı görünce oyunda " + g_tus_adi + "." : "Henüz Türkçe replik dinlenmedi. Bozuk ses duyunca oyunda " + g_tus_adi + ".", IM_COL32(220, 220, 225, 200));
         if (g_gonder_taban >= 0) {                  // Gönder'in sonucu geldi mi
-            LONG g = g_gonderilen;
-            if (g > g_gonder_taban) { char d[160];
-                if (g_son_alinan == 0 && g_son_red > 0) sprintf(d, "Sunucu kabul etmedi (%ld satır). Günlüğe yazıldı.", (long)g_son_red);
+            LONG tur = g_gonder_tur, g = g_gonderilen;   // SIRA ÖNEMLİ: önce tur. Tur arttıysa g_gonderilen / g_gonder_hata çoktan yazılmıştır.
+            if (g > g_gonder_taban) { char d[160]; g_menu_bilgi_tur = 2;
+                if (g_son_alinan == 0 && g_son_red > 0) { sprintf(d, "Sunucu kabul etmedi (%ld satır). Günlüğe yazıldı.", (long)g_son_red); g_menu_bilgi_tur = 5; }
                 else if (g_son_red > 0) sprintf(d, "Gönderildi: %ld satır alındı, %ld satır reddedildi.", (long)g_son_alinan, (long)g_son_red);
                 else sprintf(d, "Gönderildi ✓ (%ld satır). Teşekkürler!", g - g_gonder_taban);
                 g_menu_bilgi = d; g_menu_bilgi_bitis = GetTickCount64() + 6000; g_gonder_taban = -1; }
-            else if (g_gonder_hata) { g_menu_bilgi_bitis = 0; g_gonder_taban = -1; }   // hata satırı aşağıda kalıcı görünür
+            else if (tur != g_gonder_tur_taban) {       // geçiş bitti, hiçbir satır gitmedi
+                if (g_gonder_hata) { g_menu_bilgi_bitis = 0; g_menu_bilgi_tur = 0; }   // hata satırı aşağıda kalıcı görünür
+                else { g_menu_bilgi = "Bunlar daha önce gönderilmiş; gönderilecek yeni bir şey yok."; g_menu_bilgi_bitis = GetTickCount64() + 5000; g_menu_bilgi_tur = 3; }
+                g_gonder_taban = -1; }
             else if (GetTickCount64() >= g_menu_bilgi_bitis) g_gonder_taban = -1;
         }
         if (GetTickCount64() < g_menu_bilgi_bitis) bilgi(g_menu_bilgi, IM_COL32(140, 220, 160, 255));
         else if (!g_adres.empty() && g_gonder_hata) bilgi("Gönderilemedi (internet?). Sonra yeniden denenir.", IM_COL32(240, 205, 90, 255));
-        {   // ALT: iki küçük düğme, sağa yaslı
+        {   // ALT: solda kip anahtarı, sağa yaslı iki küçük düğme. Üçü yan yana sığmıyorsa (dar pencere) anahtar kendi satırında, sağa yaslı.
             float w1 = ImGui::CalcTextSize("Ayrıntılı panel").x + p * 1.6f, w2 = ImGui::CalcTextSize("Gönder").x + p * 1.8f, h = fh + p * 0.15f;
-            ImVec2 q = ImGui::GetCursorScreenPos(); ImGui::SetCursorScreenPos(ImVec2(q.x + W - w1 - w2 - ara * 2, q.y + p * 0.15f));
+            ImVec2 q = ImGui::GetCursorScreenPos(); float kw = kip_anahtari_eni(); bool sigar = p * 0.6f + kw + ara * 4 + w1 + w2 <= W;
+            ImGui::SetCursorScreenPos(sigar ? ImVec2(q.x + p * 0.6f, q.y + p * 0.15f + (h - fh) / 2) : ImVec2(q.x + W - kw, q.y + p * 0.15f));
+            kip_yeni = kip_anahtari(); if (!sigar) q.y += fh + p * 0.3f;
+            ImGui::SetCursorScreenPos(ImVec2(q.x + W - w1 - w2 - ara * 2, q.y + p * 0.15f));
             if (hap_dugme("menu_panel", "Ayrıntılı panel", w1, h, IM_COL32(30, 34, 42, g_menu_fare ? 225 : 140), IM_COL32(60, 68, 84, 240))) panel = true;
             ImGui::SameLine(0, ara * 2);
             if (hap_dugme("menu_gonder", "Gönder", w2, h, IM_COL32(40, 96, 160, g_menu_fare ? 230 : 140), IM_COL32(52, 128, 210, 245)) && k) {
+                LONG taban = g_gonderilen, tur = g_gonder_tur;   // iyileri_yaz gönderimi tetikler: tabanlar ONDAN ÖNCE alınır (geçiş araya girip kaçmasın)
                 int n = iyileri_yaz(gorunen); char d[140];
-                if (g_adres.empty()) sprintf(d, "İşlendi: listedeki %d replik (%d yeni \"iyi\").", k, n);
-                else if (n == 0 && g_bekleyen == 0) sprintf(d, "Bunlar daha önce gönderilmiş; gönderilecek yeni bir şey yok.");
-                else { sprintf(d, "Gönderiliyor: listedeki %d replik...", k); g_gonder_taban = g_gonderilen; }
+                // Artık hüküm geçişin SONUCUNDAN verilir (yukarıda).
+                if (g_adres.empty()) { sprintf(d, "İşlendi: listedeki %d replik (%d yeni \"iyi\").", k, n); g_menu_bilgi_tur = 4; }
+                else { sprintf(d, "Gönderiliyor: listedeki %d replik...", k); g_gonder_taban = taban; g_gonder_tur_taban = tur; g_menu_bilgi_tur = 1; }
                 g_menu_bilgi = d; g_menu_bilgi_bitis = GetTickCount64() + (g_gonder_taban >= 0 ? 20000 : 5000); gunluk("menu gonder: %d gorunen, %d yeni iyi/onay", k, n);
             }
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Listede görünenleri gönder: ✓ iyi, × sorunlu. Aynı replik ikinci kez gönderilmez.");
@@ -1152,6 +1692,7 @@ static void menu_katmani() {
         ReleaseSRWLockShared(&g_vk);
     }
     ImGui::End(); ImGui::PopStyleVar(2); ust_satir = yeni_ust;
+    if (kip_yeni >= 0) { kip_sec(kip_yeni); return; }
     if (!ac.empty() || panel) {
         cal("", 0); ac_kapat(); g_son_sec = ac.empty();   // ana düğme: en son çalan seçili gelir; satır: o replik
         if (!ac.empty()) { AcquireSRWLockShared(&g_vk); auto i = g_dizin.find(kucuk(ac)); if (i != g_dizin.end()) sec(g_satir[i->second]); ReleaseSRWLockShared(&g_vk); }
@@ -1168,34 +1709,157 @@ static bool start_basildi() {
         if ((d & 0x0010) && !(onceki[i] & 0x0010)) bas = true; onceki[i] = d; }                                       // 0x0010 = START
     return bas;
 }
+// ── MENÜ SİNYALLERİ ─────────────────────────────────────────────────────────────────────────────────────
+// Esc menüsünün açık olduğunu menünün KENDİSİ bildirir (yama_yazisi.py MENÜ İŞARETİ: menü dosyasına eklenen klibin
+// betiği). Üç yol, birbirini denetler: DOSYA: betik 6 karede bir "TR_menu_<kare>.txt" dosyasını ister; oyun dosyayı
+// Windows'a sorar, mod dosya çağrısında görür. PİKSEL: betik iki koyu kareyi ekranın görünen alanının sol üstüne (0,0)
+// koyar; mod yalnız o köşenin birkaç pikselini okur. FSC: betiğin fscommand("TR_menu")'su oyunun komut kapısına gider;
+// oyun komutu bilinen adlarla _wcsicmp / wcscmp / _stricmp ile karşılaştırır → mod bu içe aktarımları izler. Ses
+// duraklaması (eski yol) da durur. Sinyaller değişince ve 1,5 sn'den uzun çelişince günlüğe yazılır.
+enum { SIN_DOSYA, SIN_PIKSEL, SIN_FSC, SIN_N };
+static const char* SIN_ADI[SIN_N] = {"dosya", "piksel", "fscommand"};
+static volatile LONGLONG g_sin_an[SIN_N] = {}; static volatile LONG g_sin_say[SIN_N] = {}, g_menu_kare = -1;
+static void menu_dosya_sinyali(const char* yol, const char* kanal) {
+    const char* p = yol ? strstr(yol, "TR_menu_") : nullptr; if (!p) return;
+    if (!strncmp(p + 8, "kapandi", 7)) {            // oyun aynı isteği bir anda ~24 kez soruyor: günlüğe saniyede bir
+        an_yaz(&g_sin_an[SIN_DOSYA], 0); InterlockedExchange(&g_menu_kare, -1); static volatile LONGLONG son = 0; ULONGLONG su = GetTickCount64();
+        if (su - an_oku(&son) > 1000) { an_yaz(&son, su); gunluk("menu sinyali (dosya, %s): kapandi", kanal); } return; }
+    InterlockedExchange(&g_menu_kare, atol(p + 8)); an_yaz(&g_sin_an[SIN_DOSYA], GetTickCount64());
+    // günlüğe: ilk 3 istek + her Windows çağrısının İLK görülüşü. KİLİTSİZ: kanal adları sabit dizgi → işaretçi
+    // karşılaştırması; yarış = çift satır.
+    static const char* volatile gorulen[12] = {}; bool yeni = true;
+    for (auto& g : gorulen) { if (g == kanal) { yeni = false; break; } if (!g) { g = kanal; break; } }
+    if (InterlockedIncrement(&g_sin_say[SIN_DOSYA]) <= 3 || yeni) gunluk("menu sinyali (dosya): %s ile, %.40s", kanal, p);
+}
+static void menu_dosya_sinyali_w(const wchar_t* yol, const char* kanal) {
+    const wchar_t* p = yol ? wcsstr(yol, L"TR_menu_") : nullptr; if (!p) return;
+    char u[80] = ""; WideCharToMultiByte(CP_UTF8, 0, p, -1, u, sizeof u - 1, nullptr, nullptr); u[sizeof u - 1] = 0; // yalnız adın kendisi
+    menu_dosya_sinyali(u, kanal);
+}
+// karşılaştırılan dizgi bizim komutumuz mu (ucuz ön denetim; "TR_menu_kapandi" (menü kapanırken) sinyali SIFIRLAR.
+static inline void fsc_isle(bool kapandi) { if (kapandi) { an_yaz(&g_sin_an[SIN_FSC], 0); InterlockedExchange(&g_menu_kare, -1); } else { an_yaz(&g_sin_an[SIN_FSC], GetTickCount64()); InterlockedIncrement(&g_sin_say[SIN_FSC]); } }
+static inline void fsc_bak(const wchar_t* a) {
+    if (a && (a[0] | 32) == L't' && (a[1] | 32) == L'r' && a[2] == L'_' && !_wcsnicmp(a, L"TR_menu", 7)) fsc_isle(!_wcsnicmp(a, L"TR_menu_kapandi", 15));
+}
+static inline void fsc_bak_a(const char* a) {
+    if (a && (a[0] | 32) == 't' && (a[1] | 32) == 'r' && a[2] == '_' && !_strnicmp(a, "TR_menu", 7)) fsc_isle(!_strnicmp(a, "TR_menu_kapandi", 15));
+}
+typedef int (__cdecl *FnWkar)(const wchar_t*, const wchar_t*); typedef int (__cdecl *FnAkar)(const char*, const char*);
+static FnWkar a_wcsicmp, a_wcscmp; static FnAkar a_stricmp;
+// PİKSEL: oyunun karesi (bizim çizimimizden ÖNCE) sol üst 96x96'lık köşeden iki hazırlık dokusuna sırayla kopyalanır,
+// bir sonraki ölçümde okunur (ekran kartını bekletmez). Köşe şeridinin İKİ rengi her biri en az 3 piksel → işaret var.
+static volatile LONG g_isaret_a = 0, g_isaret_b = 0;  // son ölçümde en az / en çok bulunan bant renginin piksel sayısı (sınama + günlük)
+static const int ISARET_RENK[2][3] = {{255, 0, 0}, {255, 255, 255}};   // yama_yazisi.ISARET_RENKLER: kırmızı-beyaz köşe şeridi (yalnız 0/255)
+static bool g_isaret_gordu = false;                 // bu oturumda köşe işareti en az bir kez görüldü mü (betikli menü kurulu)
+static int isaret_olc(IDXGISwapChain* s, bool olc) { // dönüş: -1 yeni sonuç yok, -2 ölçülemiyor, 0 işaret yok, 1 işaret var
+    static ID3D11Texture2D* k[2] = {}; static bool dolu[2] = {}; static int sira = 0; static UINT kw = 0, kh = 0; static DXGI_FORMAT kf = DXGI_FORMAT_UNKNOWN;
+    static int bos = 0; int sonuc = -1; static ID3D11Device* kd = nullptr;
+    if (!olc) { dolu[0] = dolu[1] = false; return -1; }   // ölçüm dönemi bitti: eski kopya okunmasın
+    if (kd != g_d) { for (auto& t : k) if (t) { t->Release(); t = nullptr; } kw = kh = 0; kd = g_d; dolu[0] = dolu[1] = false; }   // aygıt değişti: eski aygıtın dokusu yeni bağlama verilmez
+    if (++bos < 6) return -1; bos = 0;
+    ID3D11Texture2D* b = nullptr; if (FAILED(s->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&b))) return -2;
+    D3D11_TEXTURE2D_DESC d; b->GetDesc(&d); DXGI_FORMAT f = d.Format;
+    bool rgba = f == 27 || f == 28 || f == 29, bgra = f == 87 || f == 88 || f == 90 || f == 91;
+    if ((!rgba && !bgra) || d.SampleDesc.Count > 1) { static bool yazildi = false; if (!yazildi) { yazildi = true; gunluk("menu isareti olculemiyor: bicim %d ornek %u", f, d.SampleDesc.Count); } b->Release(); return -2; }
+    UINT w = std::min(96u, d.Width), h = std::min(96u, d.Height);
+    if (w != kw || h != kh || f != kf) {
+        for (auto& t : k) if (t) { t->Release(); t = nullptr; }
+        D3D11_TEXTURE2D_DESC e = d; e.Width = w; e.Height = h; e.MipLevels = 1; e.ArraySize = 1; e.Usage = D3D11_USAGE_STAGING; e.BindFlags = 0;
+        e.CPUAccessFlags = D3D11_CPU_ACCESS_READ; e.MiscFlags = 0;
+        for (auto& t : k) if (FAILED(g_d->CreateTexture2D(&e, nullptr, &t))) t = nullptr;
+        kw = w; kh = h; kf = f; dolu[0] = dolu[1] = false;
+    }
+    int o = sira ^ 1; D3D11_MAPPED_SUBRESOURCE m;
+    if (k[o] && dolu[o] && SUCCEEDED(g_c->Map(k[o], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m))) {
+        int say[2] = {}, ri = rgba ? 0 : 2, bi = rgba ? 2 : 0;
+        for (UINT y = 0; y < h; y++) { const uint8_t* p = (const uint8_t*)m.pData + y * m.RowPitch;
+            for (UINT x = 0; x < w; x++, p += 4) {
+                int R = p[ri], G = p[1], B = p[bi];
+                for (int j = 0; j < 2; j++) if (abs(R - ISARET_RENK[j][0]) <= 3 && abs(G - ISARET_RENK[j][1]) <= 3 && abs(B - ISARET_RENK[j][2]) <= 3) { say[j]++; break; }
+            } }
+        g_c->Unmap(k[o], 0); dolu[o] = false;
+        int en_az = std::min(say[0], say[1]), en_cok = std::max(say[0], say[1]);
+        InterlockedExchange(&g_isaret_a, en_az); InterlockedExchange(&g_isaret_b, en_cok);
+        sonuc = en_az >= 3;                         // iki rengin HER BİRİ
+    }
+    if (k[sira]) { D3D11_BOX x{0, 0, 0, w, h, 1}; g_c->CopySubresourceRegion(k[sira], 0, 0, 0, 0, b, 0, &x); dolu[sira] = true; sira ^= 1; }
+    b->Release(); return sonuc;
+}
 static volatile LONG g_kapat_iste;
 static void kare(IDXGISwapChain* s) {
     if (!hazirla(s)) return;
     if (InterlockedExchange(&g_kapat_iste, 0) && g_acik) ac_kapat();   // sınama kapısı
+    video_satirlarini_ekle();                       // 0.7: oyunun açtığı konuşmalı videolar listeye
     if (!g_ilk_kare) g_ilk_kare = GetTickCount64();
     {   // MENÜ: işaretler 200 ms aynı kalınca kabul (geçişte titreme olmasın)
         static bool ham_son = false; static ULONGLONG degisim = 0; ULONGLONG su = GetTickCount64();
         HWND fg = GetForegroundWindow(); bool on2 = GetAncestor(fg, GA_ROOT) == GetAncestor(g_pencere, GA_ROOT);
-        // menü: oyunun duraklattığı en az 2 ses kanalı. "Oyun önde" ŞART DEĞİL: odak kaybında da oyun sesleri duraklatır → liste
-        // görünür kalır, oyuna dönünce kalkar.
-        // TUŞ KOŞULU: ara sahne başlarken de oyun ses kanallarını duraklatıyor. Duraklama ancak Esc (ya da gamepad Start)
-        // basıldıktan en çok 1,5 sn sonra başladıysa menü sayılır; tuşsuz duraklama günlüğe yazılır, liste çıkmaz.
-        static bool esc_onceki = false; static ULONGLONG tus_an = 0;
-        bool esc = a_gaks && (a_gaks(VK_ESCAPE) & 0x8000) != 0; if (esc && !esc_onceki) tus_an = su; esc_onceki = esc;
-        if (start_basildi()) tus_an = su;
-        static bool tuslu = false; static bool dur_onceki = false; bool dur = g_dur_adet >= 2;
+        // menü: oyunun duraklattığı en az 1 ses kanalı. "Oyun önde" ŞART DEĞİL; odak kaybında da oyun sesleri
+        // duraklatır → liste görünür kalır, oyuna dönünce kalkar. TUŞ KOŞULU: ara sahne başlarken de oyun ses
+        // kanallarını duraklatıyor (günlük: 21:04:02, 11 kanal). Duraklama ancak Esc (ya da gamepad Start) basıldıktan
+        // en çok 1,5 sn sonra başladıysa menü sayılır; tuşsuz duraklama günlüğe yazılır, liste çıkmaz.
+        static bool esc_onceki = false;
+        bool esc = a_gaks && (a_gaks(VK_ESCAPE) & 0x8000) != 0; if (esc && !esc_onceki) an_yaz(&g_tus_an, su); esc_onceki = esc;
+        if (start_basildi()) an_yaz(&g_tus_an, su);
+        ULONGLONG tus_an = an_oku(&g_tus_an);       // ileti süzgeci de yazar (kısa Esc vuruşu düşük kare hızında kaçmasın)
+        // MENÜ SİNYALLERİ (yukarıda): dosya / piksel / fscommand. Biri açılınca, Esc'den sonraki 3 sn içindeyse menü sayılır ve sinyal
+        // sürdükçe menü kalır (ana menüde de aynı dosya çalışır, orada Esc yok → sayılmaz).
+        static bool piksel = false; static bool sin_once[SIN_N] = {}; static bool sinyal_tuslu = false, sinyal_once = false; static int sin_satir = 0;
+        static ULONGLONG celiski_bas = 0, sinyal_son = 0; static bool celiski_yazildi = false;
+        bool s_dosya = taze(an_oku(&g_sin_an[SIN_DOSYA]), su, 700), s_fsc = false;
+        bool donem = taze(tus_an, su, 3000) || piksel || s_dosya || s_fsc || g_menu;
+        bool olc = donem && !g_acik;
+        int io = isaret_olc(s, olc);
+        if (io >= 0) { piksel = io == 1; if (piksel) g_isaret_gordu = true; } else if (io == -2 || !olc) piksel = false; // ölçülemiyorsa / ölçülmüyorsa "var" kalmasın
+        bool sn[SIN_N] = {s_dosya, piksel, s_fsc};
+        if ((sn[0] != sin_once[0] || sn[1] != sin_once[1] || sn[2] != sin_once[2]) && ++sin_satir <= 600)
+            gunluk("menu sinyalleri: dosya %d piksel %d%s · ses %ld kanal · kare %ld · kose bantlari en az %ld en cok %ld", sn[0], sn[1], "",
+                   (long)g_dur_adet, (long)g_menu_kare, (long)g_isaret_a, (long)g_isaret_b);
+        for (int i = 0; i < SIN_N; i++) sin_once[i] = sn[i];
+        // ÇELİŞKİ: sinyaller 1,5 sn'den uzun farklı
+        bool farkli = sn[0] != sn[1];
+        if (farkli && !g_acik) { if (!celiski_bas) celiski_bas = su; if (!celiski_yazildi && su - celiski_bas > 1500) { celiski_yazildi = true;
+                gunluk("CELISKI menu sinyalleri: dosya %d piksel %d%s (1,5 sn'den uzun)", sn[0], sn[1], ""); } }
+        else { celiski_bas = 0; celiski_yazildi = false; }
+        bool sinyal = sn[0] || sn[1] || sn[2];
+        // MENÜ BAĞLAMI: 2 Pause, 3 Save, 4 PauseLoad, 24 SpecialPause, 48 Pause No DLC → duraklatma (1, liste açılır)
+        // 17 Start, 18 DifficultyScreen, 19-23, 25-45, 50 → ana menü / oyun dışı (2, liste HİÇ açılmaz) 5-16 (Ayarlar),
+        // 46, 47, 49 → ortak ekranlar (önceki bağlamı sürdürür) kr < 0 (kapandi) → 0 bilinmiyor (önceki karenin sonraki
+        // açılışa sızmasını önler).
+        static int baglam = 0; static LONG kare_once = -1; LONG kr = g_menu_kare;    // 0 bilinmiyor, 1 duraklatma, 2 ana menü
+        if (kr != kare_once) {
+            int y = kr < 0 ? 0
+                  : (kr == 2 || kr == 3 || kr == 4 || kr == 24 || kr == 48) ? 1
+                  : ((kr >= 17 && kr <= 45 && kr != 24) || kr == 50) ? 2 : baglam;
+            if (y != baglam && y > 0) gunluk("menu baglami: %s (kare %ld)", y == 1 ? "duraklatma" : "ana menu", (long)kr);
+            baglam = y; kare_once = kr;
+        }
+        // MANDAL: sinyal Esc'den sonraki 3 sn içinde başladıysa menü. Kısa kesintide (takılma, Alt+Tab ile kare hızı
+        // düşmesi) DÜŞMEZ: ancak sinyal 1,5 sn kesintisiz yoksa bırakılır. Sınamada da Esc şart (kapı 30 basar).
+        if (sinyal) { if (!sinyal_once && !sinyal_tuslu) sinyal_tuslu = taze(tus_an, su, 3000); sinyal_son = su; }
+        else if (sinyal_tuslu && su - sinyal_son > 1500) sinyal_tuslu = false;
+        sinyal_once = sinyal;
+        // MENÜ BETİĞİ GÖRÜLDÜYSE ses yolu kapanır: betikli menü dosyası kuruluysa ses duraklaması yalnız yanlış alarm
+        // üretir (ara sahnede Esc, menüden sonra duraklı kalan tek kanal). Eski paket (betiksiz) kuruluysa ses yolu
+        // yedek olarak sürer.
+        bool betik = g_sin_say[SIN_DOSYA] > 0 || g_isaret_gordu;
+        static bool tuslu = false; static bool dur_onceki = false; static LONG adet_onceki = 0; LONG adet = g_dur_adet; bool dur = adet >= 1;
         if (dur && !dur_onceki) { tuslu = g_sina || (tus_an && su - tus_an < 1500); if (!tuslu) gunluk("tussuz duraklatma (ara sahne?): menu sayilmadi"); }
-        dur_onceki = dur;
-        bool ham = g_menu_sina || (dur && tuslu);
-        static int bil_son = -1; int bil = on2 * 10 + (g_dur_adet >= 2);
-        // GİZLİLİK: öndeki pencerenin sınıfı / başlığı günlüğe YAZILMAZ (oyuncu Alt+Tab ile tarayıcıya, sohbete geçebilir; günlük
-        // sorun bildirirken paylaşılır). Yalnız "oyun önde mi" yazılır.
+        // tuşsuz duraklama sürerken Esc'ye basılır ve duraklayan kanal ARTARSA o da menüdür (yoksa sayı 0'a inene kadar liste hiç çıkmazdı)
+        else if (dur && !tuslu && adet > adet_onceki && tus_an && su - tus_an < 1500) { tuslu = true; gunluk("duraklama surerken Esc: menu sayildi"); }
+        dur_onceki = dur; adet_onceki = adet;
+        bool menu_sinyali = sinyal && (baglam == 1 || (baglam == 0 && sinyal_tuslu));   // bağlam bilinmiyorsa Esc mandalı
+        bool ham = g_menu_sina || (!betik && dur && tuslu) || menu_sinyali;               // liste yalnız sinyal varken; mandal kesintiyi aşar
+        static int bil_son = -1; int bil = on2 * 10 + (g_dur_adet >= 1);
+        // GİZLİLİK: eskiden öndeki pencerenin sınıfı + BAŞLIĞI da yazılıyordu → oyuncu Alt+Tab ile tarayıcıya, sohbete
+        // geçince o pencerenin başlığı gunluk.txt'ye düşüyordu (günlük sorun bildirirken paylaşılıyor). Artık yalnız
+        // "oyun önde mi".
         if (bil != bil_son) { bil_son = bil; gunluk("menu sinyali: onde %d, duraklatilan kanal %ld", on2, (long)g_dur_adet); }
         if (ham != ham_son) { ham_son = ham; degisim = su; }
         bool m = ham && su - degisim > 200 && !g_acik && g_liste_hazir;
         if (m != g_menu) {
-            g_menu = m; gunluk("oyun menusu %s", m ? "acildi" : "kapandi");
-            if (!m && !g_acik) { menu_fare(false); if (!g_menu_calan.empty()) { cal("", 0); g_menu_calan.clear(); } }
+            g_menu = m; gunluk("oyun menusu %s", m ? "acildi" : "kapandi"); if (m) { InterlockedExchange(&g_di_x, 0); InterlockedExchange(&g_di_y, 0); }
+            if (!m) { g_menu_ustte = false; if (!g_acik) { menu_fare(false); if (!g_menu_calan.empty()) { cal("", 0); g_menu_calan.clear(); } } }
         }
     }
     bool onde = GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(g_pencere, GA_ROOT);
@@ -1221,7 +1885,7 @@ static void kare(IDXGISwapChain* s) {
 static void kare_guvenli(IDXGISwapChain* s) {       // bizim hatamız oyunu düşürmesin: hata olursa pencere kapanır, oyun sürer
     if (g_bozuk) return;
     __try { kare(s); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { g_bozuk = true; InterlockedExchange(&g_acik, 0); InterlockedExchange(&g_menu_fare, 0);   // giriş oyuna döner
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_bozuk = true; InterlockedExchange(&g_acik, 0); InterlockedExchange(&g_menu_fare, 0);   // girdi oyuna döner
         a_clip(g_clip_var ? &g_clip : nullptr); gunluk("HATA: pencere cizimi coktu (kod 0x%lx); bu oturumda kapali", GetExceptionCode()); }
 }
 static HRESULT __stdcall k_present(IDXGISwapChain* s, UINT a, UINT b) { if (!(b & DXGI_PRESENT_TEST)) kare_guvenli(s); return a_present(s, a, b); }
@@ -1263,6 +1927,33 @@ static HRESULT WINAPI k_aygit11(IDXGIAdapter* a, D3D_DRIVER_TYPE t, HMODULE m, U
 static HRESULT WINAPI k_fab(REFIID i, void** c) { if (!a_fab) *(void**)&a_fab = dxgi_asil("CreateDXGIFactory1"); if (!a_fab) return E_FAIL; HRESULT h = a_fab(i, c); if (SUCCEEDED(h) && c && *c) fabrika_izle(*c); return h; }
 static HRESULT WINAPI k_fab0(REFIID i, void** c) { if (!a_fab0) *(void**)&a_fab0 = dxgi_asil("CreateDXGIFactory"); if (!a_fab0) return E_FAIL; HRESULT h = a_fab0(i, c); if (SUCCEEDED(h) && c && *c) fabrika_izle(*c); return h; }
 
+static decltype(&CreateFileW) a_cfw = CreateFileW; static decltype(&CreateFileA) a_cfa = CreateFileA;
+static HANDLE WINAPI k_cfw(LPCWSTR y, DWORD a, DWORD b, LPSECURITY_ATTRIBUTES c, DWORD d, DWORD e, HANDLE f) {
+    HANDLE h = a_cfw(y, a, b, c, d, e, f); DWORD hk = GetLastError();          // oyun GetLastError'a bakabilir: koru
+    __try { menu_dosya_sinyali_w(y, "CreateFileW"); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    SetLastError(hk); return h;
+}
+static HANDLE WINAPI k_cfa(LPCSTR y, DWORD a, DWORD b, LPSECURITY_ATTRIBUTES c, DWORD d, DWORD e, HANDLE f) {
+    HANDLE h = a_cfa(y, a, b, c, d, e, f); DWORD hk = GetLastError();
+    __try { menu_dosya_sinyali(y, "CreateFileA"); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    SetLastError(hk); return h;
+}
+// MENÜ SİNYALİ için öteki dosya sorguları (oyun dosyayı açmadan önce var mı diye sorabilir; hangisini kullandığı günlükte görünür)
+static decltype(&GetFileAttributesW) a_gfaw = GetFileAttributesW; static decltype(&GetFileAttributesA) a_gfaa = GetFileAttributesA;
+static decltype(&GetFileAttributesExW) a_gfxw = GetFileAttributesExW; static decltype(&GetFileAttributesExA) a_gfxa = GetFileAttributesExA;
+static decltype(&FindFirstFileW) a_fffw = FindFirstFileW; static decltype(&FindFirstFileA) a_fffa = FindFirstFileA;
+typedef FILE* (__cdecl *FnWfopen)(const wchar_t*, const wchar_t*); typedef FILE* (__cdecl *FnFopen)(const char*, const char*);
+static FnWfopen a_wfopen; static FnFopen a_fopen;
+#define SINYAL_SAR(cagri, isaretle) { DWORD hk = GetLastError(); __try { isaretle; } __except (EXCEPTION_EXECUTE_HANDLER) {} SetLastError(hk); return cagri; }
+static DWORD WINAPI k_gfaw(LPCWSTR y) { auto r = a_gfaw(y); SINYAL_SAR(r, menu_dosya_sinyali_w(y, "GetFileAttributesW")) }
+static DWORD WINAPI k_gfaa(LPCSTR y) { auto r = a_gfaa(y); SINYAL_SAR(r, menu_dosya_sinyali(y, "GetFileAttributesA")) }
+static BOOL WINAPI k_gfxw(LPCWSTR y, GET_FILEEX_INFO_LEVELS l, LPVOID v) { auto r = a_gfxw(y, l, v); SINYAL_SAR(r, menu_dosya_sinyali_w(y, "GetFileAttributesExW")) }
+static BOOL WINAPI k_gfxa(LPCSTR y, GET_FILEEX_INFO_LEVELS l, LPVOID v) { auto r = a_gfxa(y, l, v); SINYAL_SAR(r, menu_dosya_sinyali(y, "GetFileAttributesExA")) }
+static HANDLE WINAPI k_fffw(LPCWSTR y, LPWIN32_FIND_DATAW v) { auto r = a_fffw(y, v); SINYAL_SAR(r, menu_dosya_sinyali_w(y, "FindFirstFileW")) }
+static HANDLE WINAPI k_fffa(LPCSTR y, LPWIN32_FIND_DATAA v) { auto r = a_fffa(y, v); SINYAL_SAR(r, menu_dosya_sinyali(y, "FindFirstFileA")) }
+static FILE* __cdecl k_wfopen(const wchar_t* y, const wchar_t* k) { auto r = a_wfopen(y, k); int e = errno; SINYAL_SAR((errno = e, r), menu_dosya_sinyali_w(y, "_wfopen")) }   // errno da korunur
+static FILE* __cdecl k_fopen(const char* y, const char* k) { auto r = a_fopen(y, k); int e = errno; SINYAL_SAR((errno = e, r), menu_dosya_sinyali(y, "fopen")) }
+
 // ── 8) DINPUT8 VEKİLİ + KURULUM ───────────────────────────────────────────────────────────────────────────────
 static FARPROC gercek(const char* ad) {             // sistem dinput8.dll (32 bit süreçte System32 → SysWOW64 kendiliğinden)
     static HMODULE m;
@@ -1280,8 +1971,8 @@ extern "C" HRESULT WINAPI Vekil_DllGetClassObject(REFCLSID a, REFIID b, void** c
     auto f = (HRESULT (WINAPI*)(REFCLSID, REFIID, void**))gercek("DllGetClassObject"); return f ? f(a, b, c) : CLASS_E_CLASSNOTAVAILABLE;
 }
 
-// Sınama kapısı (yalnız YONETICI_SINA ortam değişkeni varken; oyunsuz otomatik sınama programı için): pencereyi aç/kapat,
-// sahte fare, öğe yeri sor. Oyunda etkisiz (değişken yoksa hep 0 döner).
+// Sınama kapısı (yalnız YONETICI_SINA=1 ortamında): pencereyi aç/kapat, sahte fare, öğe yeri sor. Oyunda etkisiz.
+static std::string epic_komut(const std::string& asil, const std::string& dil);   // aşağıda (EPIC DİL YÖNLENDİRMESİ)
 extern "C" int WINAPI YoneticiSina_v(int is, float x, float y, int bas) {
     if (!g_sina) return 0;
     if (is == 1) { ac_kapat(); return g_acik; }
@@ -1292,7 +1983,7 @@ extern "C" int WINAPI YoneticiSina_v(int is, float x, float y, int bas) {
     if (is == 5) { olay(2, 0, (wchar_t)bas); return 1; }
     if (is == 9) { InterlockedExchange(&g_isaret_iste, 1); return 1; }                       // işaret tuşu (bir sonraki karede, çizim iş parçacığında)
     if (is == 12) return g_ib.ses.empty() ? 0 : g_ib.baslik.rfind("Zaten", 0) == 0 ? 3 : (g_ib.kaldirildi ? 2 : 1);   // son işaret: 1 kondu, 2 kalktı, 3 zaten
-    if (is == 10) { InterlockedExchange(&g_simdi, 1); SetEvent(g_cal_olay); return 1; }       // "Hepsini gönder"
+    if (is == 10) { InterlockedExchange(&g_simdi, 1); SetEvent(g_cal_olay); return 1; }       // "Şimdi gönder"
     if (is == 11) return g_gonderilen;
     if (is == 13) { g_menu_sina = bas != 0; return 1; }   // oyunun menüsü açıkmış gibi yap
     if (is == 14) return g_acik;
@@ -1300,7 +1991,45 @@ extern "C" int WINAPI YoneticiSina_v(int is, float x, float y, int bas) {
     if (is == 16) { InterlockedExchange(&g_isaret_iste, 0); menu_fare(bas != 0); return g_menu_fare; }   // menüde fareyi al / ver (çizim iş parçacığı dışında: yalnız sınama)
     if (is == 17) return g_menu_fare;
     if (is == 18) { int n = 0; for (auto& q : g_rapor) n += q.second.isaret; return n; }             // işaretli (×) kayıt sayısı
-    if (is == 20) { int n = 0; for (auto& q : g_rapor) n += q.second.iyi; return n; }                // "iyi" kayıt sayısı
+    if (is == 26) { int n = 0; for (auto& q : g_rapor) n += q.second.eksik; return n; }              // eksik dublaj kaydı sayısı (0.7)
+    if (is == 28 || is == 29) {                                                                      // 0.7 video: SINA_VIDEO(_SESSIZ) yolundaki videoyu oyun açmış gibi
+        const char* y = getenv(is == 28 ? "SINA_VIDEO" : "SINA_VIDEO_SESSIZ"); if (!y) return -1;
+        const char* a = strrchr(y, '\\'); size_t n0 = g_video_satir.size(); video_satiri(y, a ? a + 1 : y);
+        AcquireSRWLockShared(&g_vdk); int n = (int)(g_video_satir.size() + g_video_bekleyen.size() - n0); ReleaseSRWLockShared(&g_vdk); return n;   // eklenen satır sayısı
+    }
+    if (is == 30) { g_tus_an = GetTickCount64(); return 1; }                                         // Esc'ye basılmış gibi (menü işareti sınaması)
+    if (is == 31) return g_isaret_a * 10000 + g_isaret_b;                                             // son ölçümün işaret piksel sayıları
+    if (is == 33) { char y[40]; if (bas < 0) strcpy(y, "x\\TR_menu_kapandi.txt"); else sprintf(y, "x\\TR_menu_%d.txt", bas ? bas : 7); menu_dosya_sinyali(y, "sinama"); return g_menu_kare; }   // dosya isteği (kare bas; -1 kapandı)
+    if (is == 34) { fsc_bak(L"TR_menu"); return 1; }
+    if (is == 35) { fsc_bak(L"TR_menu_kapandi"); return 1; }                                        // menü kapanış fscommand'ı gelmiş gibi                                                // fscommand karşılaştırması gelmiş gibi
+    if (is == 36) {                                                                                  // sınama: çalan ses zaman damgasını bas ms geriye çek (duvar saati geçişi)
+        ULONGLONG kay = (ULONGLONG)(bas > 0 ? bas : 0);
+        AcquireSRWLockExclusive(&g_ck);
+        for (auto& x : g_calan) if (x.ses.empty() || x.ses[0] != '#') x.an = x.an > kay ? x.an - kay : 0;
+        ReleaseSRWLockExclusive(&g_ck);
+        return 1;
+    }
+    if (is == 32) return g_menu ? 1 : 0;                                                             // menü katmanı açık mı
+    if (is == 27) { std::string b = g_ib.baslik; return b.find("eksik") != std::string::npos ? 1 : 0; }   // son Tab bildirimi eksik dublaj mı (0.7)
+    if (is == 19) return (int)g_sec.size();
+    if (is == 21) { int n = 0; for (auto& q : g_rapor) n += q.second.yeniden; return n; }           // yeniden üretim listesindeki kayıt sayısı                                                          // elle seçilmiş ses sayısı
+    if (is == 20) { int n = 0; for (auto& q : g_rapor) n += q.second.onay || q.second.iyi; return n; }   // onaylı / iyi kayıt sayısı
+    if (is == 24) return GetTickCount64() < g_menu_bilgi_bitis ? g_menu_bilgi_tur : 0;                 // Gönder'den sonraki yazı (g_menu_bilgi_tur)
+    if (is == 25) {                                                                                  // Epic: komut satırı dönüşümü (geçen durum sayısı, 5 olmalı)
+        int n = 0;
+        n += epic_komut("\"C:\\o\\B.exe\" -AUTH_LOGIN=x -epiclocale=tr -epicapp=abc", "it") == "\"C:\\o\\B.exe\" -AUTH_LOGIN=x -epiclocale=it -epicapp=abc";
+        n += epic_komut("\"C:\\o\\B.exe\"", "ko") == "\"C:\\o\\B.exe\" -epiclocale=ko";
+        n += epic_komut("a -epiclocale=en-US b -EpicLocale=tr", "it") == "a -epiclocale=it b -EpicLocale=it";
+        n += epic_komut("x \"-epiclocale=tr\"", "it") == "x \"-epiclocale=it\"";
+        n += epic_komut("x -epiclocale=tr", "") == "x -epiclocale=tr";
+        return n;
+    }
+    if (is == 22) return g_kip;                                                                      // geçerli kip (0 dublaj, 1 altyazı, 2 kapalı, 3 bilinmiyor)
+    if (is == 23) {                                                                                  // son karede çizilen, adı şu önekle başlayan öğe sayısı ("YOK" sınamaları)
+        static const char* ON[] = {"menu_satir:", "menu_cal:", "menu_degis:", "cal:", "etiket:", "sorunlu:", "menu_", "menu_eksik:", "eksik:", "menu_durum:"};
+        if (bas < 0 || bas >= (int)(sizeof ON / sizeof *ON)) return -1;
+        int n = 0; for (auto& q : g_yer) n += q.first.compare(0, strlen(ON[bas]), ON[bas]) == 0; return n;
+    }
     return 0;
 }
 extern "C" int WINAPI YoneticiDugme_v(const char* ad, float* xy) {
@@ -1309,47 +2038,93 @@ extern "C" int WINAPI YoneticiDugme_v(const char* ad, float* xy) {
     xy[0] = i->second.x; xy[1] = i->second.y; return 1;
 }
 
-static LPSTR (WINAPI *a_gcla)() = nullptr;
-static std::string g_epic_dil, g_komut_satiri;
-static LPSTR WINAPI k_gcla() {
-    if (!g_komut_satiri.empty()) return &g_komut_satiri[0];
-    const char* asil = a_gcla ? a_gcla() : "";
-    std::string s = asil ? asil : "";
-    if (!g_epic_dil.empty()) {
-        std::string k = kucuk(s);
-        size_t p = k.find("-epiclocale=");
-        if (p != std::string::npos) {
-            size_t v = p + 12, e = v;
-            while (e < s.size() && (uint8_t)s[e] > ' ' && s[e] != '"') e++;
-            s.replace(v, e - v, g_epic_dil);
-        } else {
-            s += " -epiclocale=" + g_epic_dil;
+// OYUNUN DİLİ: Steam her oyun için steamapps\appmanifest_<no>.acf tutar (oyun steamapps\common\<oyun>\ içinde → oyun
+// kökünün iki üstü). Valve'ın metin biçimi: "anahtar" "değer" çiftleri ve "anahtar" { … } blokları. İki "language"
+// olabilir: "UserConfig" bloğundaki oyuncunun seçtiği (GEÇERLİ olan), "MountedConfig"teki diske en son kurulan.
+// Dosyadan yalnız bu değer alınır; başka hiçbir alan okunup yazılmaz.
+static std::string acf_dil(const std::string& ic, const char* blok) {     // blok: küçük harfle blok adı; dönüş: o bloktaki language değeri
+    std::vector<std::string> yol; std::string anahtar; bool bekle = false;   // yol: içinde bulunulan bloklar; bekle: anahtar okundu, değeri / bloğu bekleniyor
+    for (size_t i = 0; i < ic.size(); i++) {
+        char c = ic[i];
+        if (c == '{') { yol.push_back(kucuk(anahtar)); bekle = false; }
+        else if (c == '}') { if (!yol.empty()) yol.pop_back(); bekle = false; }
+        else if (c == '"') {
+            std::string s; for (i++; i < ic.size() && ic[i] != '"'; i++) { if (ic[i] == '\\' && i + 1 < ic.size()) i++; s += ic[i]; }
+            if (!bekle) { anahtar = s; bekle = true; continue; }
+            bekle = false; if (yol.size() == 2 && yol[1] == blok && kucuk(anahtar) == "language") return s;
         }
     }
-    g_komut_satiri = s;
-    return &g_komut_satiri[0];
+    return "";
 }
-static std::string epic_dil_sec(const std::string& ayar) {
+// EPIC DİL YÖNLENDİRMESİ. Epic sürümünde oyun dili Steam'den değil, Epic uygulamasının oyunu başlatırken verdiği
+// "-epiclocale=<dil>" argümanından gelir (uygulamanın kendi dili). Oyuncu "ek argüman" olarak ikinci bir -epiclocale
+// yazınca işe yaramıyordu (EPIC.md). Çözüm: oyunun GetCommandLineA çağrısına girip değeri kurulu pakete göre "it"
+// (dublaj) ya da "ko" (yalnız altyazı) yaparız → Epic uygulamasının dili değişmeden Türkçe yuva açılır. Yalnız EPIC
+// kurulumunda devreye girer (Steam'de kanca hiç kurulmaz). Komut satırı GÜNLÜĞE YAZILMAZ (Epic oturum jetonu içerir).
+// ini: epic_dil=ita | kor | kapali (yoksa otomatik).
+static std::string g_epic_dil;                      // "", "it" ya da "ko"
+static std::string epic_komut(const std::string& asil, const std::string& dil) {   // saf işlev: -epiclocale'in HER geçişinin değeri dil olur; hiç yoksa sona eklenir
+    if (dil.empty()) return asil;
+    std::string s = asil; bool var = false;
+    for (size_t b = 0;;) {
+        size_t p = kucuk(s).find("-epiclocale=", b); if (p == std::string::npos) break;
+        size_t v = p + 12, e = v; while (e < s.size() && (uint8_t)s[e] > ' ' && s[e] != '"') e++;
+        s.replace(v, e - v, dil); b = v + dil.size(); var = true;
+    }
+    return var ? s : s + " -epiclocale=" + dil;
+}
+static LPSTR (WINAPI *a_gcla)() = nullptr;
+static SRWLOCK g_epic_kilit = SRWLOCK_INIT; static std::string g_epic_satir;
+static LPSTR WINAPI k_gcla() {                       // oyun komut satırını sorar: bir kez üretilir, hep aynı tampon döner (asıl işlev de sabit tampon verir)
+    AcquireSRWLockExclusive(&g_epic_kilit);
+    if (g_epic_satir.empty()) { const char* asil = a_gcla ? a_gcla() : GetCommandLineA(); g_epic_satir = epic_komut(asil ? asil : "", g_epic_dil); }
+    ReleaseSRWLockExclusive(&g_epic_kilit);
+    return &g_epic_satir[0];
+}
+static std::string epic_dil_sec(const std::string& ayar) {   // g_oyun_kok kurulmuş olmalı
     std::string d = kucuk(ayar);
     if (d == "kapali" || d == "yok" || d == "0") return "";
     if (d == "ita" || d == "it") return "it";
     if (d == "kor" || d == "ko") return "ko";
-    bool epic = GetModuleHandleW(L"EOSSDK-Win32-Shipping.dll") != nullptr ||
-                GetFileAttributesW((g_oyun_kok + L".egstore").c_str()) != INVALID_FILE_ATTRIBUTES;
+    // Epic mi: Epic'in SDK'sı yüklü ya da oyunun klasöründe Epic'in kurulum kaydı (.egstore) var
+    bool epic = GetModuleHandleW(L"EOSSDK-Win32-Shipping.dll") != nullptr || GetFileAttributesW((g_oyun_kok + L".egstore").c_str()) != INVALID_FILE_ATTRIBUTES;
     if (!epic) return "";
-    if (GetFileAttributesW((g_oyun_kok + L"TR_Dublaj\\liste.txt").c_str()) != INVALID_FILE_ATTRIBUTES ||
-        GetFileAttributesW((g_oyun_kok + L"TR_yedek\\_kurulu\\TR_Dublaj.txt").c_str()) != INVALID_FILE_ATTRIBUTES) return "it";
-    if (GetFileAttributesW((g_oyun_kok + L"TR_Altyazi\\liste.txt").c_str()) != INVALID_FILE_ATTRIBUTES ||
-        GetFileAttributesW((g_oyun_kok + L"TR_yedek\\_kurulu\\TR_Altyazi.txt").c_str()) != INVALID_FILE_ATTRIBUTES) return "ko";
+    auto var = [](const wchar_t* g) { return GetFileAttributesW((g_oyun_kok + g).c_str()) != INVALID_FILE_ATTRIBUTES; };
+    if (var(L"TR_Dublaj\\liste.txt") || var(L"TR_yedek\\_kurulu\\TR_Dublaj.txt")) return "it";     // dublaj kuruluysa İtalyanca yuva
+    if (var(L"TR_Altyazi\\liste.txt") || var(L"TR_yedek\\_kurulu\\TR_Altyazi.txt")) return "ko";   // yalnız altyazı: Korece yuva
     return "it";
 }
-
+static std::string dil_temiz(const std::string& d) {  // küçük harf, yalnız harf / rakam / _ (günlüğe ve kip.txt'ye dosyadan başka bir şey sızmasın)
+    std::string o; for (char c : kucuk(d)) if (o.size() < 24 && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) o += c;
+    return o;
+}
+// g_dil + g_kip'i kurar; dönüş: kipin kaynağı (günlük için). Tespit BAŞLANGIÇ konumudur: italian → dublaj, koreana → altyazı, başka dil
+// → kapalı, okunamadı → bilinmiyor (satır satır). Oyuncunun kip.txt'deki seçimi, dosyadaki dil şimdiki dille aynıysa onun yerine geçer.
+static std::string kip_belirle() {
+    if (g_sina) {                                   // sınamada Steam kaydı okunmaz: dil YONETICI_SINA_DIL'den (yoksa italian; "-" = okunamadı)
+        char d[40]; DWORD n = GetEnvironmentVariableA("YONETICI_SINA_DIL", d, sizeof d); g_dil = n && n < sizeof d ? dil_temiz(d) : "italian";
+    } else {
+        std::string ic;
+        if (oku(g_oyun_kok + L"..\\..\\appmanifest_" + genis(STEAM_NO) + L".acf", ic) && ic.size() < (1u << 20)) {
+            g_dil = dil_temiz(acf_dil(ic, "userconfig")); if (g_dil.empty()) g_dil = dil_temiz(acf_dil(ic, "mountedconfig"));   // oyuncu hiç dil seçmediyse
+        }
+    }
+    if (g_dil.empty() && !g_epic_dil.empty()) g_dil = g_epic_dil == "it" ? "italian" : "koreana";   // Epic: Steam kaydı yok, dili biz yönlendiriyoruz
+    InterlockedExchange(&g_kip, g_dil.empty() ? KIP_BILINMIYOR : g_dil == "italian" ? KIP_DUBLAJ : g_dil == "koreana" ? KIP_ALTYAZI : KIP_KAPALI);
+    std::string ic; if (!oku(g_veri + L"kip.txt", ic)) return "otomatik";
+    ic = ic.substr(0, ic.find('\n')); satir_sonu(ic); auto p = bol(ic, '\t');
+    for (int k = KIP_DUBLAJ; k <= KIP_KAPALI; k++) if (p[0] == KIP_ADI[k]) {
+        if ((p.size() > 1 ? p[1] : "") != g_dil) return "otomatik; kip.txt yok sayildi: oyun dili degismis";
+        InterlockedExchange(&g_kip, k); return "oyuncu secimi (kip.txt)";
+    }
+    return "otomatik; kip.txt anlasilmadi";
+}
 static void kur() {
     wchar_t y[MAX_PATH]; DWORD yn = GetModuleFileNameW(g_ben, y, MAX_PATH); if (!yn || yn >= MAX_PATH) return;
     wchar_t* k = wcsrchr(y, L'\\'); if (!k) return;
-    std::wstring klasor(y, k + 1), ini_yol = klasor + INI_ADI;     // yol sabit tamponda birleştirilmez: uzun oyun yolunda taşma olmasın
+    std::wstring klasor(y, k + 1), ini_yol = klasor + INI_ADI;     // (eski lstrcpyW: oyun yolu 231+ karakterse yığını taşırıyordu)
     std::string ic; if (!oku(ini_yol, ic)) return;        // ini yok → mod kapalı, yalnız vekil
-    // ini satırları: anahtar=değer (veri, isaret_tusu, gonder, paket). Eşittirsiz tek satır = veri klasörü (eski biçim).
+    // ini satırları: anahtar=değer (veri, isaret_tusu, gonder, paket, epic_dil). Eşittirsiz tek satır = veri klasörü (eski biçim).
     std::string veri, tus, adres, epic_ayar;
     for (std::string& l : bol(ic, '\n')) {
         while (!l.empty() && (uint8_t)l.back() <= ' ') l.pop_back(); size_t b = 0; while (b < l.size() && (uint8_t)l[b] <= ' ') b++; l.erase(0, b);
@@ -1358,26 +2133,33 @@ static void kur() {
         std::string a = kucuk(l.substr(0, e)), d = l.substr(e + 1); while (!a.empty() && a.back() == ' ') a.pop_back(); while (!d.empty() && d[0] == ' ') d.erase(0, 1);
         if (a == "veri") veri = d; else if (a == "isaret_tusu") tus = d; else if (a == "gonder") adres = d; else if (a == "paket") g_paket = d; else if (a == "epic_dil") epic_ayar = d;
     }
-    g_oyun_kok = klasor + L"..\\..\\";                // DLL Build\Final (veya Build\FinalEpic) içinde → oyunun klasörü iki üstte
-    if (veri.empty()) veri = "TurkceDublaj_GeriBildirim";      // varsayılan: DLL'in yanındaki klasör
+    g_oyun_kok = klasor + L"..\\..\\";                // DLL Build/Final (Epic'te Build/FinalEpic) içinde → oyunun klasörü iki üstte (bankadan çalma yolları buna göre)
+    g_epic_dil = epic_dil_sec(epic_ayar);           // kip_belirle'den ÖNCE: Epic'te kip bu dilden çıkar
+    if (veri.empty()) veri = "TurkceDublaj_GeriBildirim";      // toplulukta varsayılan: DLL'in yanındaki klasör
+    if (veri.empty()) return;
     if (veri.back() != '\\') veri += '\\';
     g_veri = genis(veri); if (g_veri.size() < 2 || (g_veri[1] != L':' && g_veri[0] != L'\\')) g_veri = klasor + g_veri;   // göreli yol: DLL'in yanı
     CreateDirectoryW(g_veri.c_str(), nullptr);
     if (GetFileAttributesW(g_veri.c_str()) == INVALID_FILE_ATTRIBUTES) { g_veri.clear(); return; }
     if (!tus.empty()) { int v = tus_coz(tus); if (v) { g_isaret_tusu = v; g_tus_adi = tus; } }
     wchar_t s[8]; g_sina = GetEnvironmentVariableW(L"YONETICI_SINA", s, 8) > 0;      // oyuncu_hazirla'dan ÖNCE (sınamada gerçek numaraya dokunulmaz)
-    if (!adres.empty()) { g_adres = genis(adres); oyuncu_hazirla(); }
-    gunluk("=== oyun acildi (surec %lu)%s, topluluk %s, isaret tusu %s, gonderim %s ===", GetCurrentProcessId(), g_sina ? " SINAMA" : "",
-           MOD_SURUM, g_tus_adi.c_str(), g_adres.empty() ? "kapali" : "acik");
+    std::string kaynak = kip_belirle();             // oyun dili → başlangıç kipi (ya da oyuncunun kayıtlı seçimi); kancalar HER kipte kurulur
+    if (!adres.empty()) { g_adres = genis(adres); if (g_kip != KIP_KAPALI) oyuncu_hazirla(); }   // kapalı kipte oyuncu numarası üretilmez (açılınca: kip_sec)
+    gunluk("=== oyun acildi (surec %lu)%s, %s %s, isaret tusu %s, gonderim %s ===", GetCurrentProcessId(), g_sina ? " SINAMA" : "",
+           "topluluk", MOD_SURUM, g_tus_adi.c_str(), g_adres.empty() ? "kapali" : "acik");
+    gunluk("oyun dili: %s -> %s kipi (%s)", g_dil.empty() ? "okunamadi" : g_dil.c_str(), KIP_ADI[g_kip], kaynak.c_str());
     if (HMODULE f = GetModuleHandleW(L"fmodex.dll")) {
         f_ad  = (FnAd) GetProcAddress(f, "?getName@Sound@FMOD@@QAG?AW4FMOD_RESULT@@PADH@Z");
+        f_ust = (FnUst)GetProcAddress(f, "?getSubSoundParent@Sound@FMOD@@QAG?AW4FMOD_RESULT@@PAPAV12@@Z");
         f_boy = (FnBoy)GetProcAddress(f, "?getLength@Sound@FMOD@@QAG?AW4FMOD_RESULT@@PAII@Z");
-        f_birak = (FnBirak)GetProcAddress(f, "?release@Sound@FMOD@@QAG?AW4FMOD_RESULT@@XZ");
+    }
+    if (HMODULE f = GetModuleHandleW(L"fmodex.dll")) {
+        f_birak = (FnBirak)GetProcAddress(f, "?release@Sound@FMOD@@QAG?AW4FMOD_RESULT@@XZ"); f_kip = (FnKip)GetProcAddress(f, "?getMode@Sound@FMOD@@QAG?AW4FMOD_RESULT@@PAI@Z");
         f_caliyor = (FnCaliyor)GetProcAddress(f, "?isPlaying@Channel@FMOD@@QAG?AW4FMOD_RESULT@@PA_N@Z");
         f_alt = (FnAlt)GetProcAddress(f, "?getSubSound@Sound@FMOD@@QAG?AW4FMOD_RESULT@@HPAPAV12@@Z");
         f_kanal_stop = (FnKanalStop)GetProcAddress(f, "?stop@Channel@FMOD@@QAG?AW4FMOD_RESULT@@XZ");
         gunluk("banka calma: getSubSound=%d Channel::stop=%d", f_alt != nullptr, f_kanal_stop != nullptr);
-        gunluk("kancalar 4: getLength=%d release=%d isPlaying=%d", f_boy != nullptr, f_birak != nullptr, f_caliyor != nullptr);
+        void* e; bool b = f_boy && iat("fmodex.dll", "?getLength@Sound@FMOD@@QAG?AW4FMOD_RESULT@@PAII@Z", (void*)k_boy, &e); gunluk("kancalar 4: getLength=%d release=%d getMode=%d isPlaying=%d", b, f_birak != nullptr, f_kip != nullptr, f_caliyor != nullptr);
     }
     bool p = iat("fmodex.dll", "?playSound@System@FMOD@@QAG?AW4FMOD_RESULT@@W4FMOD_CHANNELINDEX@@PAVSound@2@_NPAPAVChannel@2@@Z", (void*)k_play, (void**)&a_play);
     bool d1 = iat("dxgi.dll", "CreateDXGIFactory1", (void*)k_fab, (void**)&a_fab), d0 = iat("dxgi.dll", "CreateDXGIFactory", (void*)k_fab0, (void**)&a_fab0);
@@ -1385,6 +2167,14 @@ static void kur() {
     bool d11 = iat("d3d11.dll", "D3D11CreateDevice", (void*)k_aygit11, (void**)&a_aygit11);
     bool ak = iat("fmodex.dll", "?createStream@System@FMOD@@QAG?AW4FMOD_RESULT@@PBDIPAUFMOD_CREATESOUNDEXINFO@@PAPAVSound@2@@Z", (void*)k_akis, (void**)&a_akis);
     bool se = iat("fmodex.dll", "?createSound@System@FMOD@@QAG?AW4FMOD_RESULT@@PBDIPAUFMOD_CREATESOUNDEXINFO@@PAPAVSound@2@@Z", (void*)k_ses, (void**)&a_ses);
+    bool hw = false, ha = false;
+    hw = iat("kernel32.dll", "CreateFileW", (void*)k_cfw, (void**)&a_cfw); ha = iat("kernel32.dll", "CreateFileA", (void*)k_cfa, (void**)&a_cfa);
+    {   int n = iat("kernel32.dll", "GetFileAttributesW", (void*)k_gfaw, (void**)&a_gfaw) + iat("kernel32.dll", "GetFileAttributesA", (void*)k_gfaa, (void**)&a_gfaa)
+              + iat("kernel32.dll", "GetFileAttributesExW", (void*)k_gfxw, (void**)&a_gfxw) + iat("kernel32.dll", "GetFileAttributesExA", (void*)k_gfxa, (void**)&a_gfxa)
+              + iat("kernel32.dll", "FindFirstFileW", (void*)k_fffw, (void**)&a_fffw) + iat("kernel32.dll", "FindFirstFileA", (void*)k_fffa, (void**)&a_fffa)
+              + iat("api-ms-win-crt-stdio-l1-1-0.dll", "_wfopen", (void*)k_wfopen, (void**)&a_wfopen) + iat("api-ms-win-crt-stdio-l1-1-0.dll", "fopen", (void*)k_fopen, (void**)&a_fopen);
+        gunluk("kancalar 10 (menu sinyali): dosya sorgulari %d/8%s", n, ""); }
+    gunluk("kancalar 3: CreateFileW=%d CreateFileA=%d", hw, ha);
     gunluk("kancalar 2: D3D11CreateDevice=%d createStream=%d createSound=%d", d11, ak, se);
     iat("user32.dll", "GetAsyncKeyState", (void*)k_gaks, (void**)&a_gaks); iat("user32.dll", "GetKeyState", (void*)k_gks, (void**)&a_gks);
     iat("user32.dll", "SetCursorPos", (void*)k_scp, (void**)&a_scp); iat("user32.dll", "GetCursorPos", (void*)k_gcp, (void**)&a_gcp);
@@ -1393,12 +2183,14 @@ static void kur() {
     gunluk("kancalar 6: PeekMessageW=%d PeekMessageA=%d", pw, pa);
     bool kd = iat("fmodex.dll", "?setPaused@Channel@FMOD@@QAG?AW4FMOD_RESULT@@_N@Z", (void*)k_kanal_dur, (void**)&a_kanal_dur);
     gunluk("kancalar 7: Channel::setPaused=%d (menu isareti)", kd);
-    iat("user32.dll", "RegisterRawInputDevices", (void*)k_rrid, (void**)&a_rrid);
-    g_epic_dil = epic_dil_sec(epic_ayar);
-    if (!g_epic_dil.empty()) {
+    if (!g_epic_dil.empty()) {                      // yalnız Epic'te (ya da ini'de epic_dil yazılıysa); komut satırının kendisi günlüğe yazılmaz
         bool gca = iat("kernel32.dll", "GetCommandLineA", (void*)k_gcla, (void**)&a_gcla);
         gunluk("epic dil yonlendirmesi: %s (GetCommandLineA=%d)", g_epic_dil.c_str(), gca);
     }
+    {                                               // VİDEO
+        bool bi = iat("bink2w32.dll", "_BinkSetSoundTrack@8", (void*)k_bink_iz, (void**)&a_bink_iz), ba = iat("bink2w32.dll", "_BinkOpen@8", (void*)k_bink_ac, (void**)&a_bink_ac);
+        gunluk("kancalar 9 (video): BinkSetSoundTrack=%d BinkOpen=%d", bi, ba);
+    } iat("user32.dll", "RegisterRawInputDevices", (void*)k_rrid, (void**)&a_rrid);
     gunluk("kancalar: playSound=%d getName=%d fabrika1=%d fabrika=%d", p, f_ad != nullptr, d1, d0);
     g_cal_olay = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     HANDLE h = CreateThread(nullptr, 0, yardimci, nullptr, 0, nullptr); if (h) CloseHandle(h);

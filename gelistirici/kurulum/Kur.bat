@@ -430,8 +430,25 @@ echo Bu klasörün adı "%BEN%"; şunlardan biri olmalı: TR_Altyazi TR_Dublaj T
 echo Zip'ten çıkan klasörün adını değiştirme; zip'i yeniden çıkar.
 goto :son_hata
 :yanlis_yer
-echo "%BEN%" klasörü oyunun klasöründe değil.
-echo "%BEN%" klasörünü, içinde "Build" ve "ContentBaked" bulunan oyun klasörüne koy, sonra yeniden çalıştır.
+rem en sık nedeni: "Tümünü ayıkla" zip'in adıyla bir klasör daha açar, TR_ klasörleri onun içinde kalır. Üstteki klasörlerde oyun
+rem aranır; bulunursa nereye taşınacağı yazılır. Hiçbir şey kendiliğinden taşınmaz.
+echo KURULMADI: "%BEN%" klasörü yanlış yerde. Hiçbir dosya değişmedi.
+echo.
+echo   Şu an burada:   "%KOK%\%BEN%"
+set "UST="
+for %%I in ("%KOK%\..") do if exist "%%~fI\ContentBaked\pc\" set "UST=%%~fI"
+if not defined UST for %%I in ("%KOK%\..\..") do if exist "%%~fI\ContentBaked\pc\" set "UST=%%~fI"
+if defined UST goto :yanlis_ust
+echo   Olması gereken: oyunun ana klasörü, "Build" ve "ContentBaked" klasörlerinin yanı.
+echo.
+echo Zip'in içinden çalıştırdıysan önce zip'i çıkar. Zip'ten çıkan TR_ klasörlerinin hepsini oyunun ana klasörüne taşı,
+echo sonra oradaki "%BEN%" klasöründen Kur.bat'ı çalıştır.
+goto :son_hata
+:yanlis_ust
+echo   Olması gereken: "%UST%\%BEN%"
+echo.
+echo Fazladan bir klasörün içinde kalmış. Buradaki TR_ klasörlerinin hepsini "%UST%" içine taşı
+echo (aynı adlı klasör varsa üstüne yaz), sonra oradaki "%BEN%" klasöründen Kur.bat'ı çalıştır.
 goto :son_hata
 :oyun_acik
 echo Oyun açık. Oyunu kapatıp yeniden çalıştır.

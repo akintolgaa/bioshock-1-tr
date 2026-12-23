@@ -1,12 +1,12 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.5**'tir, üstüne Epic dil yönlendirmesi eklenmiştir (Pull Request #1). **Yayın 0.1.5 ve 0.1.7'deki DLL 0.7'dir** (üç konum, eksik dublaj, video/harita sesleri, üç yollu menü sinyali ve duraklatma takibi); 0.7 kaynağı buraya aktarılıyor.
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.8**'dir; yayın 0.1.8'deki DLL
+ile aynı sürüm.
 
-**Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada geliştirici sürümüne
-özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir.
-İkisinin davranışı otomatik sınamada karşılaştırılır (aynı sonuç). Bilinen tek fark: yayındaki DLL `Sound::getLength` çağrısını
-da kancalar, ama o kanca bu sürümde hiçbir şey yapmaz (yalnız asıl işlevi çağırır).
+**Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada bizim kullandığımız sürüme
+özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir;
+her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.8: 13 koşunun 13'ü).
 
 Kısaca ne yapar:
 
@@ -17,9 +17,10 @@ Kısaca ne yapar:
   gitmesin). Makine koduna yama yapmaz.
 - Pencereyi [Dear ImGui](https://github.com/ocornut/imgui) ile çizer.
 - Oyunda: **Tab** o an çalan (ya da son 5 sn içinde biten) repliği "sorunlu" işaretler (3 sn içinde yeniden basınca geri alır).
-  Oyunda Türkçesi olmayan (İngilizce çalan) replik işaretlenmez, yalnız bildirim çıkar. **Esc** menüsünde sağda son dinlenen
+  Oyunda Türkçesi olmayan (İngilizce çalan) replik, konuşmalı video ya da harita sesi "dublajı eksik" diye işaretlenir. **Esc** menüsünde sağda son dinlenen
   Türkçe replikler görünür (Türkçesini / İngilizcesini çal, iyi/sorunlu, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
-  sorun etiketi, yanlış okunan kelime ve açıklama eklenebilir.
+  sorun etiketi, yanlış okunan kelime ve açıklama eklenebilir; alt satırın başındaki "Kullanıcı:" kutusuna isteyen bir ad yazar.
+- Üç konum: Dublaj / Altyazı / Kapalı. Oyunun diline göre açılır, Esc menüsündeki anahtarla değişir (`kip.txt`).
 - Oyun açılınca ilk 30 saniye sol üstte tuşları hatırlatan kısa bir yazı görünür (tuş adları sarı kutuda); sonra kaybolur.
 - Aynı klasörde `TurkceDublaj_GeriBildirim.ini` yoksa yalnız vekillik yapar, başka hiçbir şey yapmaz.
 
@@ -103,7 +104,8 @@ da pencere sınıfı günlüğe **yazılmaz**. (0.4 ve öncesi yazıyordu: oyund
 sınıfı ve başlığı günlüğe düşüyordu. Eski bir sürümden kalma `gunluk.txt`'yi birine göndermeden önce buna bak ya da dosyayı sil;
 mod yenisini açar.)
 
-Rastgele oyuncu numarası `%LOCALAPPDATA%\TurkceDublaj\oyuncu.txt`'de tutulur (orası açılamazsa veri klasöründe).
+Rastgele oyuncu numarası `%LOCALAPPDATA%\TurkceDublaj\oyuncu.txt`'de tutulur (orası açılamazsa veri klasöründe). "Kullanıcı:" kutusuna
+yazılan ad aynı yerde `isim.txt`'dedir; kutu boşaltılınca dosya silinir.
 
 ## Ağ: ne gönderilir
 
@@ -122,16 +124,17 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
   ```
   oyun<TAB>bs1
   oyuncu<TAB>r + 16 onaltılık hane (rastgele, bir kez üretilir)
-  mod<TAB>0.5
+  mod<TAB>0.8
   paket<TAB><ayar dosyasındaki paket>
+  ad<TAB><"Kullanıcı:" kutusundaki ad>        (yalnız yazıldıysa; boşsa bu satır hiç yoktur)
   ---
   <kararlar.tsv'nin henüz gönderilmemiş satırları>
   ```
 
   Her satır (sekmeyle ayrılmış): yerel saat (`YYYY-MM-DD HH:MM:SS`), ses adı (oyunun replik dosyasının adı), tür, sürüm numarası,
   sorun etiketleri, işaretlenen kelimeler (`sıra:kelime`), oyuncunun yazdığı not, `0`. Türler: `isaret` / `isaret_geri`
-  (sorunlu işareti kondu / kalktı), `rapor` (etiket + kelime + notun son hâli), `iyi` (dinlendi, sorun bulunmadı).
-- **Gönderilmeyen:** ad, hesap (Steam vb.), bilgisayar bilgisi, dosya yolu. Oyuncu numarası `BCryptGenRandom` ile üretilen
+  (sorunlu işareti kondu / kalktı), `eksik` / `eksik_geri` ("dublajı eksik" işareti; sürüm 0), `rapor` (etiket + kelime + notun son hâli), `iyi` (dinlendi, sorun bulunmadı).
+- **Gönderilmeyen:** hesap (Steam vb.) ve hesap adı, bilgisayar bilgisi, dosya yolu. Ad yalnız oyuncu kutuya kendisi yazarsa gider. Oyuncu numarası `BCryptGenRandom` ile üretilen
   rastgele bir sayıdır; hiçbir hesaba ya da makineye bağlı değildir.
 
 ## Lisans
