@@ -47,6 +47,9 @@ diye geçer. Bütün ölçümler Steam sürümünde yapıldı; Epic için bkz. `
 6 dilin sesi tek dosyada. Oyun izi açılışta `BinkSetSoundTrack` ile seçer. Ölçüm (Steam, İtalyanca):
 `PlaneSequence.bik` açıldı, iz 2 (İtalyanca) seçildi. Ayrı duran `PlaneSequence_ita.bik` hiç açılmadı.
 
+**Türkçe sesli 18 video (0.1.7):** yukarıdaki 15 video, `WouldYouKindly4x3` ve Ekstralar menüsündeki `AddContent2` (Steinman)
+ile `AddContent3` (Cohen). İtalyanca izi İngilizce olanlar: `AddContent1`, `attractMovie`.
+
 ## Paket yapısı
 
 Her zip'te bir ya da birkaç `TR_*` klasörü var: `TR_Altyazi`, `TR_Dublaj`, `TR_Mod`.
