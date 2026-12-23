@@ -37,9 +37,9 @@ diye geçer. Bütün ölçümler Steam sürümünde yapıldı; Epic için bkz. `
 |---|---|---|
 | `Localized<dil>.lbf` | bütün metinler (UTF-16 INI kayıtları: `Engine.<dil>`, `Gui.<dil>`, …) | Türkçe metin |
 | `Sounds_Windows\*.<dil>_fsb` | konuşma bankaları (FMOD FSB) | Türkçe ses. Türkçesi olmayan replik İngilizce kalır: bankalar İngilizce bankanın üstüne kurulur |
-| `Maps\<harita>_<dil>.bsm` | haritaya gömülü yerelleştirilmiş sesler (ör. batisfer konuşması) | henüz değişmedi (sırada) |
-| `BinkMovies\*_<DIL>.bik/.srt` | dile özgü videolar ve altyazılar | henüz değişmedi |
-| `BinkMovies\` çok izli videolar | tek dosyada 6 dil izi: en, fr, it, de, es, ja | henüz değişmedi (aşağıda) |
+| `Maps\<harita>_<dil>.bsm` | haritaya gömülü yerelleştirilmiş sesler (ör. batisfer konuşması) | Türkçe ses; Türkçesi olmayan İngilizce kalır: haritalar İngilizce (`_int`) haritanın üstüne kurulur (0.1.7) |
+| `BinkMovies\*_<DIL>.bik/.srt` | dile özgü videolar ve altyazılar | yasal uyarı ekranı İngilizce; yönetmen yorumu altyazıları (10 `DC_*_ITA.srt`) Türkçe (0.1.7) |
+| `BinkMovies\` çok izli videolar | tek dosyada 6 dil izi: en, fr, it, de, es, ja | İtalyanca izine Türkçe ses konur; Türkçesi yoksa İngilizce iz (0.1.7) |
 | `FlashMovies\*.swf` | menüler; **bütün dillerde ortak** | yazı tiplerine Türkçe harfler eklenir |
 | `FlashMovies\*.gsc` | yazı tipi önbellekleri | 0 bayt yapılır, oyun yeniden üretir |
 

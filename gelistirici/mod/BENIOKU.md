@@ -1,7 +1,7 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.5**'tir, üstüne Epic dil yönlendirmesi eklenmiştir (Pull Request #1). **Yayın 0.1.5'teki DLL 0.7'dir** (üç konum, eksik dublaj, video/harita sesleri, üç yollu menü sinyali ve duraklatma takibi); 0.7 kaynağı buraya aktarılıyor.
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.5**'tir, üstüne Epic dil yönlendirmesi eklenmiştir (Pull Request #1). **Yayın 0.1.5 ve 0.1.7'deki DLL 0.7'dir** (üç konum, eksik dublaj, video/harita sesleri, üç yollu menü sinyali ve duraklatma takibi); 0.7 kaynağı buraya aktarılıyor.
 
 **Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada geliştirici sürümüne
 özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir.

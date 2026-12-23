@@ -23,8 +23,8 @@ Epic'te 0.1.4'ü denersen sonucu Issue #2'ye yaz ("Açık kalanlar" 1. madde).
 | İçe aktarmalar | `DINPUT8`, `fmodex` (65 işlev), `d3d11`, `user32`, `bink2w32`, `EOSSDK-Win32-Shipping.dll` ad ile; `dxgi` gecikmeli |
 | Mod neden çalışmıyordu | 0.1.3 ve öncesinde `Kur.bat` modu `Build\Final` klasörüne koyuyordu; Epic oyunu oradan çalıştırmaz, DLL hiç yüklenmiyordu |
 
-Not: İtalyanca yuvada açılışın ilk dakikaları (uçak videosu, batisfer konuşması) henüz Türkçe değil, İtalyanca duyulur.
-Dublajın çalışıp çalışmadığını batisferden çıktıktan sonraki konuşmalarla değerlendir.
+Not: 0.1.7 ile açılışın ilk dakikaları da (uçak videosu, batisfer konuşması) Türkçe. Dublajın çalışıp çalışmadığı açılış
+videosundan itibaren anlaşılır; o bölüm İtalyanca duyuluyorsa dosyalar yerine konmamıştır.
 
 ## Yama Epic'te ne yapıyor (0.1.4)
 
