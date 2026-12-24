@@ -60,7 +60,7 @@ Başlıca İngilizce kalanlar: oyunun fragmanı, yönetmen yorumu videolarının
 | Oyun İtalyanca ya da Korece açılıyor | Dosyalar yerine konmamış: 2. adımı yinele. |
 | Altyazı yok (ya da istemiyorsun) | Oyunun ayarlarında "Konuşma altyazıları"nı aç ya da kapat. |
 | `Kur.bat`: "yanlış yerde" | `TR_` klasörü `Build` ve `ContentBaked` ile yan yana durmalı. |
-| `Kur.bat`: "UYMUYOR" | Steam'de dosya bütünlüğünü doğrula, `Kur.bat`'ı yeniden çalıştır. |
+| `Kur.bat`: "UYMUYOR" | Steam'de dosya bütünlüğünü doğrula, `Kur.bat`'ı yeniden çalıştır. Epic'te [aşağıya bak](#epic-sürümü). |
 | `Kur.bat`: "yazma izni yok" | Diskte yer varsa `Kur.bat`'a sağ tıkla, "Yönetici olarak çalıştır". |
 
 Uyumlu oyun sürümü **v1.0.29852** (oyunda "Game version"). Çözülmezse [Issue aç](https://github.com/akintolgaa/bioshock-1-tr/issues):
@@ -74,9 +74,14 @@ Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula"; modu da kurduysan `
 
 ## Epic sürümü
 
-Bir katkıcı kendi Epic kurulumunda çalıştığını bildirdi; biz deneyemedik. `Kur.bat` ile kur. Modlu dosyada oyun kendiliğinden Türkçe
-açılır; modsuz dosyalarda Epic uygulamasının dilini Italiano ya da 한국어 yapman gerekir. Denersen sonucu
-[Issue #2](https://github.com/akintolgaa/bioshock-1-tr/issues/2)'ye yaz. Ayrıntı: [`gelistirici/EPIC.md`](gelistirici/EPIC.md).
+Biz deneyemedik; bir katkıcı 0.1.10'u kendi Epic kurulumunda yaklaşık bir saat sorunsuz oynadı. `Kur.bat` ile kur. Modlu dosyada oyun
+kendiliğinden Türkçe açılır; modsuz dosyalarda Epic uygulamasının dilini Italiano ya da 한국어 yapman gerekir.
+
+**0.1.10'da `Kur.bat`, adı `_ita.bsm` ile biten 19 harita dosyası için "UYMUYOR" der.** Epic'te bu dosyaların boyu Steam'dekinden farklı, sorun
+değil: "Yine de kurulsun mu?" sorusuna **E** de. Asıl dosyaların yedeklenir, `Kaldir.bat` onları geri koyar. Listede başka bir dosya da
+varsa **H** de ve bize yaz.
+
+Denersen sonucu [Issue #2](https://github.com/akintolgaa/bioshock-1-tr/issues/2)'ye yaz. Ayrıntı: [`gelistirici/EPIC.md`](gelistirici/EPIC.md).
 
 ## Geri bildirim modu (isteğe bağlı)
 
