@@ -1,12 +1,12 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.8**'dir; yayın 0.1.8'deki DLL
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.9**'dur; yayın 0.1.9'daki DLL
 ile aynı sürüm.
 
 **Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada bizim kullandığımız sürüme
 özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir;
-her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.8: 13 koşunun 13'ü).
+her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.9: 13 koşunun 13'ü).
 
 Kısaca ne yapar:
 
@@ -17,7 +17,8 @@ Kısaca ne yapar:
   gitmesin). Makine koduna yama yapmaz.
 - Pencereyi [Dear ImGui](https://github.com/ocornut/imgui) ile çizer.
 - Oyunda: **Tab** o an çalan (ya da son 5 sn içinde biten) repliği "sorunlu" işaretler (3 sn içinde yeniden basınca geri alır).
-  Oyunda Türkçesi olmayan (İngilizce çalan) replik, konuşmalı video ya da harita sesi "dublajı eksik" diye işaretlenir. **Esc** menüsünde sağda son dinlenen
+  Uzun bir kayıt çalarken 1,5 saniyeden daha önce bitmiş kısa bir söz kaydın yerine geçmez.
+  Oyunda Türkçesi olmayan (İngilizce çalan) replik, konuşmalı video ya da harita sesi "dublajı eksik" diye işaretlenir; içinde söz olmayan ses (çığlık, öksürük, boğulma) atlanır. **Esc** menüsünde sağda son dinlenen
   Türkçe replikler görünür (Türkçesini / İngilizcesini çal, iyi/sorunlu, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
   sorun etiketi, yanlış okunan kelime ve açıklama eklenebilir; alt satırın başındaki "Kullanıcı:" kutusuna isteyen bir ad yazar.
 - Üç konum: Dublaj / Altyazı / Kapalı. Oyunun diline göre açılır, Esc menüsündeki anahtarla değişir (`kip.txt`).
@@ -91,18 +92,22 @@ Veri klasöründeki dosyalar:
 
 | Dosya | Ne |
 |---|---|
-| `satirlar.tsv` | Replik listesi (yalnız okunur) |
+| `satirlar.tsv` | Replik listesi (yalnız okunur). `S` replik, `V` o repliğin sürümü, `H` haritaya gömülü sesin özeti, `N` içinde söz olmayan ses |
 | `kararlar.tsv` | Oyuncunun işaretleri ve notları (yalnız sonuna eklenir; aynı replik için son satır geçerli) |
 | `gonderildi.txt` | `kararlar.tsv`'nin ne kadarının gönderildiği (bayt). Önce `gonderildi.tmp`'ye yazılır, sonra yerine taşınır |
+| `kip.txt` | Esc menüsündeki anahtarla seçilen kip ve o anki oyun dili (`altyazi<TAB>koreana`); oyunun dili değişirse yok sayılır |
 | `gunluk.txt` | Modun günlüğü (sorun ararken) |
 
 **Günlük (`gunluk.txt`).** Yalnız modun kendi olayları yazılır: açılış satırı (mod sürümü, işaret tuşu, gönderim açık mı), hangi
 kancaların kurulduğu, replik listesinin boyu, oyunun açtığı ilk 60 ses bankasının yolu (oyun tam yol verirse oyunun kurulu olduğu
 klasör de görünür), çalan seslerin adları, oyunun kendi penceresinin sınıfı, oyunun kaç ses kanalını duraklattığı, menünün açılıp
-kapanması ("oyun önde mi" bilgisiyle), konan / kaldırılan işaretler ve gönderimin sonucu. Başka uygulamaların pencere başlığı ya
+kapanması ("oyun önde mi" bilgisiyle), konan / kaldırılan işaretler, gönderimin sonucu, oyunun dili ve modun kipi, açılan konuşmalı videoların adı ve menü sinyalleri. Başka uygulamaların pencere başlığı ya
 da pencere sınıfı günlüğe **yazılmaz**. (0.4 ve öncesi yazıyordu: oyundan başka bir pencereye geçildiğinde öndeki pencerenin
 sınıfı ve başlığı günlüğe düşüyordu. Eski bir sürümden kalma `gunluk.txt`'yi birine göndermeden önce buna bak ya da dosyayı sil;
 mod yenisini açar.)
+
+**Oyunun dili** Steam'in bu oyuna ait kayıt dosyasından (`steamapps\appmanifest_*.acf`) okunur: yalnız dil değeri alınır, Steam'in dosyasına yazılmaz,
+dil sunucuya gönderilmez.
 
 Rastgele oyuncu numarası `%LOCALAPPDATA%\TurkceDublaj\oyuncu.txt`'de tutulur (orası açılamazsa veri klasöründe). "Kullanıcı:" kutusuna
 yazılan ad aynı yerde `isim.txt`'dedir; kutu boşaltılınca dosya silinir.
@@ -124,7 +129,7 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
   ```
   oyun<TAB>bs1
   oyuncu<TAB>r + 16 onaltılık hane (rastgele, bir kez üretilir)
-  mod<TAB>0.8
+  mod<TAB>0.9
   paket<TAB><ayar dosyasındaki paket>
   ad<TAB><"Kullanıcı:" kutusundaki ad>        (yalnız yazıldıysa; boşsa bu satır hiç yoktur)
   ---
