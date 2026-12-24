@@ -19,6 +19,7 @@ bulmamıza yardım edeceksin. Önce bu dosyayı, sonra `gelistirici/TEKNIK.md` v
 | Yol | Ne |
 |---|---|
 | `README.md` | Oyuncu için kurulum anlatımı (Steam; Epic bölümü ayrı) |
+| `GERI_BILDIRIM_MODU.md` | Geri bildirim modunun oyuncu için resimli anlatımı, gönderilenlerin listesi |
 | `gelistirici/TEKNIK.md` | Yamanın nasıl çalıştığı: dil yuvaları, dosya türleri, paket yapısı, ölçülmüş gerçekler |
 | `gelistirici/EPIC.md` | Epic sürümü: durum, bilinenler, yamanın Epic'te yaptıkları, açık kalanlar, rapor biçimi |
 | `gelistirici/kurulum/` | Kurulum yardımcısı `Kur.bat` / `Kaldir.bat`: zip'lerdekinin güncel hâli (asıllarını bizim derleme düzenimiz üretir) |

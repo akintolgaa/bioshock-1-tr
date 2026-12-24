@@ -1,25 +1,25 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.10**'dur; yayın 0.1.10'daki DLL
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.11**'dir; yayın 0.1.10'daki DLL
 ile aynı sürüm.
 
 **Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada bizim kullandığımız sürüme
 özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir;
-her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.10: 13 koşunun 13'ü).
+her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.11: 19 koşunun 19'u).
 
 Kısaca ne yapar:
 
 - Oyunun `Build\Final` klasörüne `DINPUT8.dll` adıyla eklenen 32 bit bir **vekil DLL**'dir. Oyun DirectInput'u ondan ister, o da
   isteği Windows'un gerçek `dinput8.dll`'ine aktarır. Oyunun hiçbir dosyası değişmez; DLL'i silince iz kalmaz.
 - Oyunun exe'sindeki içe aktarma tablosunda (IAT) birkaç adresi kendi fonksiyonuyla değiştirir: FMOD Ex (hangi replik çalıyor,
-  Esc menüsü açık mı), DXGI / Direct3D 11 (ekrana çizmek için), birkaç fare/klavye fonksiyonu (pencere açıkken giriş oyuna
+  ne zaman kesildi ya da duraklatıldı, Esc menüsü açık mı), Bink (hangi konuşmalı video açık, duraklatıldı mı), DXGI / Direct3D 11 (ekrana çizmek için), birkaç fare/klavye fonksiyonu (pencere açıkken giriş oyuna
   gitmesin). Makine koduna yama yapmaz.
 - Pencereyi [Dear ImGui](https://github.com/ocornut/imgui) ile çizer.
 - Oyunda: **Tab** o an çalan (ya da son 5 sn içinde biten) repliği "sorunlu" işaretler (3 sn içinde yeniden basınca geri alır).
   Uzun bir kayıt çalarken 1,5 saniyeden daha önce bitmiş kısa bir söz kaydın yerine geçmez. Oyunun yarıda kestiği kayıt da, ondan sonra söylenen sözün yerine geçmez.
   Oyunda Türkçesi olmayan (İngilizce çalan) replik, konuşmalı video ya da harita sesi "dublajı eksik" diye işaretlenir; içinde söz olmayan ses (çığlık, öksürük, boğulma) atlanır. **Esc** menüsünde sağda son dinlenen
-  Türkçe replikler görünür (Türkçesini / İngilizcesini çal, iyi/sorunlu, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
+  Türkçe replikler görünür (Türkçesini / İngilizcesini çal, sorunlu işaretini koy / kaldır, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
   sorun etiketi, yanlış okunan kelime ve açıklama eklenebilir; alt satırın başındaki "Kullanıcı:" kutusuna isteyen bir ad yazar.
 - Üç konum: Dublaj / Altyazı / Kapalı. Oyunun diline göre açılır, Esc menüsündeki anahtarla değişir (`kip.txt`).
 - Oyun açılınca ilk 30 saniye sol üstte tuşları hatırlatan kısa bir yazı görünür (tuş adları sarı kutuda); sonra kaybolur.
@@ -88,6 +88,8 @@ Satır başına `anahtar=değer`. `;`, `#` ya da `[` ile başlayan satırlar yok
 
 Eşittirsiz tek bir satır da veri klasörü sayılır (eski biçim).
 
+`Kur.bat` yeni sürümü kurarken oyuncunun bu dosyada yaptığı değişiklikleri korur, yalnız `paket` satırını yeniler.
+
 Veri klasöründeki dosyalar:
 
 | Dosya | Ne |
@@ -124,12 +126,14 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
 - **Ne zaman:** her 60 saniyede bir bakılır; bir satır ancak 10 dakika eskiyince gider (yanlış işareti geri alma fırsatı).
   Menüdeki "Gönder" ya da paneldeki "Hepsini gönder" beklemeyi atlar. Gönderilemezse (internet yok) sonra yeniden denenir;
   aynı satır ikinci kez gönderilmez.
+- **Çok satır birikmişse:** satırlar sırayla, en çok 250 satırlık ve yaklaşık 60 KB'lık istekler hâlinde gider (sunucu bir istekte en çok 300 satır
+  ve 64 KB alır). Giden parça hemen `gonderildi.txt`'ye yazılır; bağlantı koparsa sonraki deneme kaldığı yerden sürer.
 - **Gövde:**
 
   ```
   oyun<TAB>bs1
   oyuncu<TAB>r + 16 onaltılık hane (rastgele, bir kez üretilir)
-  mod<TAB>0.10
+  mod<TAB>0.11
   paket<TAB><ayar dosyasındaki paket>
   ad<TAB><"Kullanıcı:" kutusundaki ad>        (yalnız yazıldıysa; boşsa bu satır hiç yoktur)
   ---
@@ -138,7 +142,9 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
 
   Her satır (sekmeyle ayrılmış): yerel saat (`YYYY-MM-DD HH:MM:SS`), ses adı (oyunun replik dosyasının adı), tür, sürüm numarası,
   sorun etiketleri, işaretlenen kelimeler (`sıra:kelime`), oyuncunun yazdığı not, `0`. Türler: `isaret` / `isaret_geri`
-  (sorunlu işareti kondu / kalktı), `eksik` / `eksik_geri` ("dublajı eksik" işareti; sürüm 0), `rapor` (etiket + kelime + notun son hâli), `iyi` (dinlendi, sorun bulunmadı).
+  (sorunlu işareti kondu / kalktı), `eksik` / `eksik_geri` ("dublajı eksik" işareti; sürüm 0), `rapor` (etiket + kelime + notun son hâli),
+  `calindi` (oyunda en az yarısı çaldı, sorun bildirilmedi). `calindi` yalnız "Gönder" ya da "Hepsini gönder"e basılınca yazılır; mod sesin
+  iyi olduğunu söylemez, yalnız çaldığını bildirir. 0.10 ve öncesinde bu kaydın adı `iyi`ydi; eski kayıtlar tanınır.
 - **Gönderilmeyen:** hesap (Steam vb.) ve hesap adı, bilgisayar bilgisi, dosya yolu. Ad yalnız oyuncu kutuya kendisi yazarsa gider. Oyuncu numarası `BCryptGenRandom` ile üretilen
   rastgele bir sayıdır; hiçbir hesaba ya da makineye bağlı değildir.
 

@@ -18,6 +18,8 @@ for %%I in ("%~dp0.") do set "BEN=%%~nxI"
 for %%I in ("%~dp0..") do set "KOK=%%~fI"
 set "YEDEK=%KOK%\TR_yedek"
 set "GECICI=%~dp0_yedek_listesi.tmp"
+set "AYAR_GECICI=%~dp0_ayar.tmp"
+set "YEDEK_GECICI=%~dp0_yedek_dosyasi.tmp"
 echo TR yamaları - kurulum (BioShock Remastered)
 echo.
 set "TANINDI="
@@ -31,7 +33,10 @@ set "EPIC_KUR="
 if not exist "%KOK%\Build\Final\BioshockHD.exe" if exist "%KOK%\Build\FinalEpic\BioshockHD.exe" set "EPIC_KUR=1"
 rem paketleri bul; her paketin dosyalarını TRL_ ile başlayan değişkenlerle işaretle (sahipsiz dosya araması için)
 set "PAKETLER="
+set "LISTE_BOZUK="
 for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%KOK%\%%N\liste.txt" call :bul %%N
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if not exist "%KOK%\%%N\liste.txt" call :listesiz %%N
+if defined LISTE_BOZUK goto :son_hata
 if not defined PAKETLER goto :paket_yok
 set "HATA=0"
 set "YEDEKSIZ=0"
@@ -54,18 +59,35 @@ rem oyunun kendi sürümü (oyunda "Game version" diye görünen): Build\Final\V
 set "OYUN_SURUM="
 set "VER_INI=%KOK%\Build\Final\Version.ini"
 if defined EPIC_KUR set "VER_INI=%KOK%\Build\FinalEpic\Version.ini"
-if exist "%VER_INI%" for /f "usebackq tokens=2 delims==" %%V in (`findstr /b /c:"ChangeNumber=" "%VER_INI%"`) do set "OYUN_SURUM=v1.0.%%V"
+if exist "%VER_INI%" for /f "usebackq tokens=2 delims==" %%V in (`type "%VER_INI%" 2^>nul ^| findstr /b /c:"ChangeNumber="`) do set "OYUN_SURUM=v1.0.%%V"
 for %%N in (%PAKETLER%) do call :surum_karsilastir %%N
 for %%N in (%PAKETLER%) do call :kusak_uyar %%N
 rem 1. tur: yalnız denetim, hiçbir dosya değişmez
 set "ZORLA="
+set "PAKET_EKSIK="
 for %%N in (%PAKETLER%) do call :denetle_paket %%N
+if defined PAKET_EKSIK goto :paket_eksik
 if "%HATA%"=="1" goto :uymuyor
 :devam
-rem 2. tur: klasörü silinmiş paketlerin dosyaları asılına döner, "kurulu" kayıtları silinir
+rem "kurulu" kayıtları: paket daha önce bu listeyle kurulduysa yerindeki dosyaları atlanır. _kurulu\_tamam son çalıştırmanın hatasız bittiğini söyler:
+rem iş başlarken silinir, bütün kayıtlar yazılınca en son konur. O yoksa hiçbir dosya atlanmaz: yarıda kesilen ya da hata veren kurulumdan sonra yarım
+rem dosya da, öbür paketin bıraktığı ortak dosya da "yerinde" sanılmaz.
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do set "KURULU_%%N="
+for %%N in (%PAKETLER%) do if exist "%YEDEK%\_kurulu\%%N.txt" fc /b "%YEDEK%\_kurulu\%%N.txt" "%KOK%\%%N\liste.txt" >nul 2>nul && set "KURULU_%%N=1"
+set "DEGISTI="
+if not exist "%YEDEK%\_kurulu\_tamam" set "DEGISTI=1"
+rem daha önce kurulmuş bir paket değişmiş ya da klasörü silinmişse de atlanmaz: iki paketin ortak dosyası onun eski hâli kalmış olabilir, boyu aynı
+rem olduğu için boyundan anlaşılmaz (TR_Mod'un dosyaları yalnız onundur, o sayılmaz; yeni eklenen paketin kaydı yoktur, o da sayılmaz)
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if /i not "%%N"=="TR_Mod" if exist "%YEDEK%\_kurulu\%%N.txt" if not defined KURULU_%%N set "DEGISTI=1"
+if defined DEGISTI for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do set "KURULU_%%N="
+if exist "%YEDEK%\_kurulu\_tamam" del /f /q "%YEDEK%\_kurulu\_tamam" >nul 2>nul
+if exist "%YEDEK%\_kurulu\_tamam" goto :kayit_kilitli
+echo Dosyalar kopyalanıyor, birkaç dakika sürebilir. Bitene kadar pencereyi kapatma.
+rem önceki bir çalıştırma yedek alırken kapatıldıysa yarım kopyası paket klasöründe kalmıştır
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%KOK%\%%N\_yedek_dosyasi.tmp" del /f /q "%KOK%\%%N\_yedek_dosyasi.tmp"
+rem 2. tur: klasörü silinmiş paketlerin dosyaları asılına döner
 if exist "%YEDEK%\" call :sahipsiz_geri_al
 if "%HATA%"=="1" goto :yarim
-for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if not exist "%KOK%\%%N\liste.txt" if exist "%YEDEK%\_kurulu\%%N.txt" del /f /q "%YEDEK%\_kurulu\%%N.txt"
 rem 3. tur: asılları yedekle, paketlerin dosyalarını koy
 for %%N in (%PAKETLER%) do call :kur_paket %%N
 rem ortak ekranlarda en yeni kuşak kazanır: eski paket sonra kurulduysa en yeninin dosyaları yeniden konur
@@ -74,6 +96,14 @@ if "%KESKI%"=="1" set "KESKI_ZORLA=1"
 if "%KESKI%"=="1" call :kur_paket %PMAX%
 set "KESKI_ZORLA="
 if "%HATA%"=="1" goto :yarim
+rem kayıtlar: önce hepsi silinir (klasörü silinmiş paketinki de, salt okunur olan da), sonra kurulan paketlerin listesi yazılır; silinemeyen ya da
+rem yazılamayan yoksa en son _tamam konur
+if not exist "%YEDEK%\_kurulu\" mkdir "%YEDEK%\_kurulu" >nul 2>nul
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%YEDEK%\_kurulu\%%N.txt" del /f /q "%YEDEK%\_kurulu\%%N.txt" >nul 2>nul
+set "KAYIT_HATA="
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%YEDEK%\_kurulu\%%N.txt" set "KAYIT_HATA=1"
+for %%N in (%PAKETLER%) do copy /y /b "%KOK%\%%N\liste.txt" "%YEDEK%\_kurulu\%%N.txt" >nul 2>nul || set "KAYIT_HATA=1"
+if not defined KAYIT_HATA type nul 2>nul > "%YEDEK%\_kurulu\_tamam"
 echo.
 echo KURULDU:
 for %%N in (%PAKETLER%) do call :bilgi %%N
@@ -87,9 +117,31 @@ goto :son
 
 :bul
 set "PAKETLER=%PAKETLER% %1"
+set "SATIR_SAY=0"
+set "SATIR_ADET="
+set "LISTE_SON="
+for /f "usebackq tokens=1,2 delims= " %%X in ("%KOK%\%1\liste.txt") do if "%%X"=="#adet" set "SATIR_ADET=%%Y"
+for /f "usebackq tokens=1 delims= " %%X in ("%KOK%\%1\liste.txt") do if "%%X"=="#son" set "LISTE_SON=1"
 for /f "usebackq eol=# tokens=1 delims=|" %%A in ("%KOK%\%1\liste.txt") do call :bul_isaret "%%A"
+rem liste okunamadıysa (kilitli, boş) ya da yarımsa paketin dosyaları "sahipsiz" sanılıp geri alınırdı: hiçbir şeye dokunmadan durulur
+if "%SATIR_SAY%"=="0" goto :bul_bozuk
+rem eski paketlerin listesinde #adet ve #son yok: onlarda yalnız boş olmadığına bakılır
+if not defined SATIR_ADET exit /b 0
+if defined LISTE_SON if "%SATIR_SAY%"=="%SATIR_ADET%" exit /b 0
+:bul_bozuk
+set "LISTE_BOZUK=1"
+echo KURULMADI: %1 klasöründeki liste.txt yok, okunamadı ya da yarım. Hiçbir şey değişmedi.
+echo Zip dosyasını oyunun klasörüne yeniden çıkar, sonra Kur.bat'ı yeniden çalıştır.
+echo Kaldırmak istiyorsan: hepsi için Kaldir.bat; yalnız %1 için klasörünün tamamını sil, kalan paketin Kur.bat'ını çalıştır.
+exit /b 0
+:listesiz
+rem klasöründe paketten bir şey duruyor ama listesi yok: zip yarım çıkmış ya da liste silinmiş; paket "kaldırılmış" sayılmaz (boş klasör sayılır)
+if exist "%KOK%\%1\dosyalar\" goto :bul_bozuk
+if exist "%KOK%\%1\Kur.bat" goto :bul_bozuk
+if exist "%KOK%\%1\Kaldir.bat" goto :bul_bozuk
 exit /b 0
 :bul_isaret
+set /a SATIR_SAY+=1
 call :hedef_yol "%~1"
 set "TRL_%HY%=1"
 exit /b 0
@@ -199,20 +251,31 @@ rem bir dosya: oyundaki hâli asıl mı, yedeği alınmış mı (bizim kurduğum
 call :hedef_yol "%~1"
 set "H=%KOK%\%HY%"
 set "Y=%YEDEK%\%HY%"
-if not exist "%KOK%\%P%\dosyalar\%~1" goto :d_paket_eksik
+call :boy "%KOK%\%P%\dosyalar\%~1"
+rem modun ayar dosyasını oyuncu paketin içinde de değiştirmiş olabilir: onda boyuna değil, son satırına (paket=) bakılır; okunamıyorsa dosya yarım ya da kilitli
+if /i not "%~nx1"=="TurkceDublaj_GeriBildirim.ini" goto :d_paket_boy
+type "%KOK%\%P%\dosyalar\%~1" 2>nul | findstr /b /i /c:"paket=" >nul && goto :d_paket_tam
+goto :d_paket_eksik
+:d_paket_boy
+if not "%BOY%"=="%~3" goto :d_paket_eksik
+:d_paket_tam
+rem yedeği ya da "biz ekledik" işareti olan dosyayı daha önce biz koyduk: oyundaki hâli silinmiş ya da yarım kalmış olsa da yeniden konur
+if exist "%Y%" exit /b 0
+if exist "%Y%.TR_eklendi" exit /b 0
 call :boy "%H%"
 if "%~4"=="ekle" goto :d_ekle
 if not exist "%H%" goto :d_yok
 if "%BOY%"=="%~2" exit /b 0
-if exist "%Y%" exit /b 0
 if "%BOY%"=="%~3" goto :d_yedeksiz
 echo UYMUYOR [%P%]: %~1 - oyundaki boy %BOY%, beklenen %~2
 set "HATA=1"
 exit /b 0
 :d_ekle
 if not exist "%H%" exit /b 0
-if exist "%Y%.TR_eklendi" exit /b 0
-if "%BOY%"=="%~3" goto :d_yedeksiz
+rem modun ayar dosyası adından bizimdir; oyuncu değiştirmiş, yedek klasörü silinmiş olabilir
+if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" exit /b 0
+rem boyu bizimkiyle aynı: bizim dosyamız (elle kopyalanmış ya da yedek klasörü silinmiş), kurarken işareti konur
+if "%BOY%"=="%~3" exit /b 0
 echo OYUNDA BAŞKA BİR DOSYA VAR [%P%]: %~1 - bizim değil, üstüne yazılmaz
 set "HATA=1"
 exit /b 0
@@ -224,26 +287,45 @@ echo OYUNDA YOK [%P%]: %~1
 set "HATA=1"
 exit /b 0
 :d_paket_eksik
-echo PAKETTE EKSİK [%P%]: %~1 - zip dosyasını yeniden çıkar
-set "HATA=1"
+echo PAKETTE EKSİK YA DA YARIM [%P%]: %~1
+set "PAKET_EKSIK=%P%"
 exit /b 0
 
 :sahipsiz_geri_al
 rem yedekteki her dosya: bulunan paketlerin hiçbiri onu yazmıyorsa (paketin klasörü silinmiş) asılını geri koy
+type nul 2>nul > "%GECICI%" || goto :sg_hata
 dir /s /b /a-d "%YEDEK%" > "%GECICI%" 2>nul
+rem liste tam mı (disk dolmuş olabilir): satır sayısı yedekteki dosya sayısıyla aynı olmalı, yoksa silinen paketin dosyaları oyunda kalırdı
+set "LISTE_SAY="
+set "YEDEK_SAY="
+for /f "usebackq" %%C in (`type "%GECICI%" ^| "%SystemRoot%\System32\find.exe" /c /v ""`) do set "LISTE_SAY=%%C"
+for /f "usebackq" %%C in (`dir /s /b /a-d "%YEDEK%" 2^>nul ^| "%SystemRoot%\System32\find.exe" /c /v ""`) do set "YEDEK_SAY=%%C"
+if not defined LISTE_SAY goto :sg_hata
+if not "%LISTE_SAY%"=="%YEDEK_SAY%" goto :sg_hata
 for /f "usebackq delims=" %%F in ("%GECICI%") do call :sahipsiz "%%F"
 del /f /q "%GECICI%" >nul 2>nul
+exit /b 0
+:sg_hata
+del /f /q "%GECICI%" >nul 2>nul
+echo   YAPILAMADI: %BEN%\_yedek_listesi.tmp yazılamadı (yazma izni yok ya da disk dolu). Kur.bat'ı yönetici olarak çalıştır.
+set "HATA=1"
 exit /b 0
 
 :sahipsiz
 set "TAM=%~1"
 call set "R=%%TAM:%YEDEK%\=%%"
+rem listenin son satırı kesilmişse (dolu disk) yedek klasörünün yolu bile bitmemiş ya da bir klasörü gösteriyor olabilir: klasörde copy hata vermez,
+rem aşağıdaki del ise içindeki bütün yedekleri silerdi. Soru "\*" ile: ağ sürücüsünde "dosya\" sıradan dosya için de "var" döner
+if /i "%R%"=="%TAM%" goto :s_hata
+if exist "%TAM%\*" goto :s_hata
 if /i "%R:~0,8%"=="_kurulu\" exit /b 0
 if /i "%R:~0,5%"=="_dil\" exit /b 0
 if /i "%R:~0,15%"=="_dil_kullanici\" exit /b 0
 set "EK="
 if /i "%R:~-11%"==".TR_eklendi" set "EK=1"
 if defined EK set "R=%R:~0,-11%"
+rem modun ayar dosyası oyunun aslı olamaz: eski "yine de kur" onu asıl diye yedeklemişse de geri konmaz, silinir
+if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" set "EK=1"
 if defined TRL_%R% exit /b 0
 if defined EK goto :s_ekli
 copy /y /b "%TAM%" "%KOK%\%R%" >nul
@@ -258,20 +340,18 @@ del /f /q "%TAM%"
 echo   kaldırıldı: %R%
 exit /b 0
 :s_hata
-echo   YAPILAMADI: %R%
+echo   YAPILAMADI: "%R%"
 set "HATA=1"
 exit /b 0
 
 :kur_paket
-rem paket daha önce bu listeyle kurulduysa (kayıt aynı) yerindeki dosyaları atlanır, yalnız eksik/değişmiş olan konur
+rem paket daha önce bu listeyle kurulduysa (:devam'da bakıldı) yerindeki dosyaları atlanır, yalnız eksik/değişmiş olan konur
 set "P=%1"
 set "ADET=0"
 set "ATLANAN=0"
 set "KURULU="
-if exist "%YEDEK%\_kurulu\%P%.txt" fc /b "%YEDEK%\_kurulu\%P%.txt" "%KOK%\%P%\liste.txt" >nul 2>nul && set "KURULU=1"
+if defined KURULU_%P% set "KURULU=1"
 for /f "usebackq eol=# tokens=1-4 delims=|" %%A in ("%KOK%\%P%\liste.txt") do call :kur "%%A" "%%B" "%%C" "%%D"
-if not exist "%YEDEK%\_kurulu\" mkdir "%YEDEK%\_kurulu"
-copy /y /b "%KOK%\%P%\liste.txt" "%YEDEK%\_kurulu\%P%.txt" >nul
 if "%ADET%"=="0" echo   %P%: zaten kuruluydu, dokunulmadı
 if not "%ADET%"=="0" echo   %P%: %ADET% dosya kondu, %ATLANAN% dosya zaten yerindeydi
 exit /b 0
@@ -283,9 +363,13 @@ set "H=%KOK%\%HY%"
 set "Y=%YEDEK%\%HY%"
 for %%Z in ("%Y%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
 call :boy "%H%"
-if defined KURULU if not defined KESKI_ZORLA if "%BOY%"=="%~3" goto :k_atla
+if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" goto :k_ayar
+rem boyu aslıyla aynı olan dosyanın yerinde olup olmadığı boyundan anlaşılmaz: o hep yeniden konur
+if defined KURULU if not defined KESKI_ZORLA if not "%~2"=="%~3" if "%BOY%"=="%~3" goto :k_atla
 if exist "%Y%" if "%BOY%"=="%~2" if not "%~2"=="%~3" goto :k_yedek_tazele
 if exist "%Y%" goto :k_koy
+rem "biz ekledik" işareti var ama oyunda asıl boyda dosya duruyor: zorla kurulumda eksik olan aslı Steam doğrulaması geri getirmiş → yedeklenir
+if exist "%Y%.TR_eklendi" if not "%~2"=="%~3" if "%BOY%"=="%~2" goto :k_asil_geldi
 if exist "%Y%.TR_eklendi" goto :k_koy
 if "%~4"=="ekle" goto :k_ekle
 if "%BOY%"=="%~2" goto :k_yedekle
@@ -295,21 +379,35 @@ if "%BOY%"=="%~3" goto :k_yedeksiz
 goto :k_yedekle
 :k_ekle
 if not exist "%H%" goto :k_isaretle
-if "%BOY%"=="%~3" goto :k_koy
+rem boyu bizimkiyle aynı, işareti yok: bizim dosyamız; işaretlenmezse Kaldir.bat onu oyunda bırakırdı
+if "%BOY%"=="%~3" goto :k_isaretle
 if not defined ZORLA goto :k_koy
 rem zorla: oyunda bizim olmayan bir dosya var (ör. başka bir modun DLL'i) → asıl gibi yedeklenir, Kaldir.bat geri koyar
+:k_asil_geldi
+del /f /q "%Y%.TR_eklendi" >nul 2>nul
+rem işaret duruyorsa (başka program tutuyor) yedek alınmaz: ikisi yan yana kalırsa Kaldir.bat geri koyduğu aslı siler
+if exist "%Y%.TR_eklendi" goto :k_yedek_bozuk
 :k_yedekle
-copy /y /b "%H%" "%Y%" >nul
+rem önce geçici ada: Windows kopyası dosyayı baştan tam boyuna getirir; pencere o sırada kapatılırsa boyu tam, içi yarım bir dosya kalır ve
+rem sonraki çalıştırma onu oyunun aslı sanırdı. Kopya bitince adı değişir (move tek adımdır).
+for %%Z in ("%Y%") do if not exist "%%~dpZ" goto :k_yedek_bozuk
+copy /y /b "%H%" "%YEDEK_GECICI%" >nul
 if errorlevel 1 goto :k_yedek_bozuk
-if not exist "%Y%" goto :k_hata
-rem yedek tam mı: boyu oyundaki dosyanınkiyle aynı olmalı (disk dolarsa yarım yedek kalır, ardından asıl dosya ezilirdi)
+rem kopya tam mı: boyu oyundaki dosyanınkiyle aynı olmalı (disk dolmuş olabilir)
 set "ASIL_BOY=%BOY%"
-call :boy "%Y%"
+call :boy "%YEDEK_GECICI%"
 if not "%BOY%"=="%ASIL_BOY%" goto :k_yedek_bozuk
-goto :k_koy
+set "DENEME=0"
+:k_yedek_adla
+move /y "%YEDEK_GECICI%" "%Y%" >nul 2>nul && if exist "%Y%" goto :k_koy
+rem virüs tarayıcısı yeni dosyayı bir an tutabilir: birer saniye arayla yeniden denenir
+set /a DENEME+=1
+if %DENEME% GEQ 10 goto :k_yedek_bozuk
+"%SystemRoot%\System32\ping.exe" -n 2 127.0.0.1 >nul
+goto :k_yedek_adla
 :k_yedek_bozuk
-del /f /q "%Y%" >nul 2>nul
-echo   YEDEKLENEMEDİ (disk dolu olabilir), dosyaya dokunulmadı:
+del /f /q "%YEDEK_GECICI%" >nul 2>nul
+echo   YEDEKLENEMEDİ (disk dolu ya da yazma izni yok), dosyaya dokunulmadı:
 goto :k_hata
 :k_yedek_tazele
 rem oyundaki dosya bu paketin beklediği asıl, ama yedekteki başka boyda (oyun güncellenmiş): oyundaki yeniden yedeklenir
@@ -328,13 +426,55 @@ goto :k_koy
 set "YEDEKSIZ=1"
 :k_koy
 for %%Z in ("%H%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
-copy /y /b "%KOK%\%P%\dosyalar\%~1" "%H%" >nul
+set "KONDU="
+copy /y /b "%KOK%\%P%\dosyalar\%~1" "%H%" >nul && set "KONDU=1"
 call :boy "%H%"
-if not "%BOY%"=="%~3" goto :k_hata
+rem kopyanın kendisi de başarılı olmalı: üstüne yazılamayan dosyanın boyu yenisiyle aynı olabilir
+if defined KONDU if "%BOY%"=="%~3" goto :k_kondu
+rem ayar dosyası paketin içinde değiştirilmiş olabilir: kopyalandıysa yeter
+if defined KONDU if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" goto :k_kondu
+rem yarım kalan ayar dosyası bırakılmaz: sonraki çalıştırmada oyuncunun dosyası sanılırdı (buraya yalnız dosya yokken ya da boşken gelinir)
+if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" del /q "%H%" >nul 2>nul
+goto :k_hata
+:k_kondu
 set /a ADET+=1
 exit /b 0
 :k_atla
 set /a ATLANAN+=1
+exit /b 0
+:k_ayar
+rem MODUN AYAR DOSYASI oyuncunundur (işaret tuşu, Epic dili, veri klasörü; adresi silen ya da değiştiren gönderimi kapatmıştır):
+rem dosya olduğu gibi kalır, yalnız paket= satırı bu paketinkiyle değişir. Yalnız dosya yoksa ya da tamamen boşsa (0 bayt) paketinki konur;
+rem içinde ne yazarsa yazsın oyuncunundur: silinmiş gonder= geri getirilmez ("yarım kalmış mı" diye tahmin edilmez).
+rem (findstr dosyayı kendisi açmaz, type ile okutulur: Windows'un diline uymayan harfli klasörde açamıyor)
+if not exist "%Y%.TR_eklendi" type nul > "%Y%.TR_eklendi"
+if not exist "%Y%.TR_eklendi" goto :k_hata
+rem eski "yine de kur" bu dosyayı oyunun aslı diye yedeklemiş olabilir: bizim dosyamızın eski kopyası, Kaldir.bat onu geri koymasın
+if exist "%Y%" del /f /q "%Y%"
+if exist "%Y%" goto :k_hata
+if not exist "%H%" goto :k_koy
+if "%BOY%"=="0" goto :k_koy
+type "%H%" >nul 2>nul || goto :k_hata
+set "PAKET_S="
+for /f "usebackq delims=" %%L in (`type "%KOK%\%P%\dosyalar\%~1" ^| findstr /b /i /c:"paket="`) do set "PAKET_S=%%L"
+rem paketteki ayar dosyası okunamadı (kilitli) ya da findstr yok: oyuncunun dosyasına dokunulmaz
+if not defined PAKET_S goto :k_hata
+type "%H%" | findstr /x /i /c:"%PAKET_S%" >nul && goto :k_atla
+rem yazılamayan klasörde aşağıdaki borunun yönlendirmesi bütün Kur.bat'ı iletisiz bitirirdi: önce denenir
+type nul 2>nul > "%AYAR_GECICI%" || goto :k_hata
+rem find: satır sonu olmayan son satırı tamamlar (yoksa paket= satırı ona yapışırdı)
+type "%H%" | findstr /v /i /r /c:"^[ 	]*paket[ 	]*=" | "%SystemRoot%\System32\find.exe" /v "" > "%AYAR_GECICI%"
+>> "%AYAR_GECICI%" echo %PAKET_S%
+rem geçici dosya tam mı (öbür satırların sayısı aynı, paket= satırı var): değilse oyuncunun dosyasına dokunulmaz; move tek adımda değiştirir
+set "SATIR_ONCE="
+set "SATIR_SONRA="
+for /f "usebackq" %%C in (`type "%H%" ^| findstr /v /i /r /c:"^[ 	]*paket[ 	]*=" ^| "%SystemRoot%\System32\find.exe" /c /v ""`) do set "SATIR_ONCE=%%C"
+for /f "usebackq" %%C in (`type "%AYAR_GECICI%" ^| findstr /v /i /r /c:"^[ 	]*paket[ 	]*=" ^| "%SystemRoot%\System32\find.exe" /c /v ""`) do set "SATIR_SONRA=%%C"
+if defined SATIR_ONCE if "%SATIR_ONCE%"=="%SATIR_SONRA%" type "%AYAR_GECICI%" | findstr /x /i /c:"%PAKET_S%" >nul && move /y "%AYAR_GECICI%" "%H%" >nul 2>nul
+if exist "%AYAR_GECICI%" del /f /q "%AYAR_GECICI%" >nul 2>nul
+type "%H%" | findstr /x /i /c:"%PAKET_S%" >nul || goto :k_hata
+fc /b "%H%" "%KOK%\%P%\dosyalar\%~1" >nul 2>nul || echo   Modun ayar dosyasındaki değişikliklerin korundu.
+set /a ADET+=1
 exit /b 0
 :k_hata
 echo   YAPILAMADI [%P%]: %~1
@@ -358,7 +498,7 @@ if exist "%KOK%\TR_Dublaj\liste.txt" set "ISTENEN_AD=Italiano"
 if not defined ISTENEN exit /b 0
 set "STEAM_DIL="
 set "ACF=%KOK%\..\..\appmanifest_409710.acf"
-if exist "%ACF%" for /f "usebackq tokens=2" %%a in (`findstr /i /c:"\"language\"" "%ACF%"`) do if not defined STEAM_DIL set "STEAM_DIL=%%~a"
+if exist "%ACF%" for /f "usebackq tokens=2" %%a in (`type "%ACF%" 2^>nul ^| findstr /i /c:"\"language\""`) do if not defined STEAM_DIL set "STEAM_DIL=%%~a"
 if not defined STEAM_DIL goto :dil_ini
 if /i "%STEAM_DIL%"=="%ISTENEN%" echo Oyunun Steam'deki dili: %STEAM_DIL% - Türkçe için doğru.
 if /i "%STEAM_DIL%"=="%ISTENEN%" exit /b 0
@@ -398,8 +538,18 @@ if errorlevel 2 exit /b 0
 for %%Z in ("%YEDEK%\_dil\%DIL_GORELI%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
 if not exist "%YEDEK%\_dil\%DIL_GORELI%" copy /y /b "%DIL_DOSYA%" "%YEDEK%\_dil\%DIL_GORELI%" >nul
 if not exist "%YEDEK%\_dil\%DIL_GORELI%" goto :dil_hata
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$e=[Text.Encoding]::GetEncoding(28591); $t=$e.GetString([IO.File]::ReadAllBytes($env:DIL_DOSYA)); $t=[regex]::Replace($t,'(?im)^([ \t]*language[ \t]*=[ \t]*)[A-Za-z]+',('${1}'+$env:ISTENEN)); [IO.File]::WriteAllBytes($env:DIL_DOSYA,$e.GetBytes($t))"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$e=[Text.Encoding]::GetEncoding(28591); $t=$e.GetString([IO.File]::ReadAllBytes($env:DIL_DOSYA)); $t=[regex]::Replace($t,'(?im)^([ \t]*language[ \t]*=[ \t]*)[A-Za-z]+',('${1}'+$env:ISTENEN)); [IO.File]::WriteAllBytes($env:DIL_DOSYA,$e.GetBytes($t))" 2>nul
+rem gerçekten yazıldı mı: dosya yeniden okunur (salt okunur dosya, engellenmiş PowerShell)
+set "DIL_HEDEF=%DIL_DOSYA%"
+set "DIL_DOSYA="
+call :dil_ara "%DIL_HEDEF%"
+if /i not "%DIL_DEGER%"=="%ISTENEN%" goto :dil_yazilamadi
 echo Dil ayarı %ISTENEN% yapıldı. Eski hâli yedekte; Kaldir.bat geri koyar.
+exit /b 0
+:dil_yazilamadi
+rem dosya değişmediyse az önce alınan yedeği gereksiz: kalırsa Kaldir.bat salt okunur dosyada takılırdı
+fc /b "%DIL_HEDEF%" "%YEDEK%\_dil\%DIL_GORELI%" >nul 2>nul && del /f /q "%YEDEK%\_dil\%DIL_GORELI%"
+echo Dil ayarı değiştirilemedi: "%DIL_GORELI%" dosyasına yazılamadı (salt okunur olabilir). İçindeki Language satırını elle %ISTENEN% yap.
 exit /b 0
 :dil_hata
 echo Dil ayarı değiştirilemedi: yedek alınamadı.
@@ -410,7 +560,7 @@ rem bir ini dosyası: TR klasörlerimiz atlanır; Language satırının değeri 
 if defined DIL_DOSYA exit /b 0
 set "DY=%~1"
 if not "%DY:\TR_=%"=="%DY%" exit /b 0
-for /f "usebackq tokens=1,* delims==" %%a in (`findstr /i /r /c:"^[ 	]*language[ 	]*=" "%~1"`) do call :dil_deger "%~1" "%%b"
+for /f "usebackq tokens=1,* delims==" %%a in (`type "%~1" 2^>nul ^| findstr /i /r /c:"^[ 	]*language[ 	]*="`) do call :dil_deger "%~1" "%%b"
 exit /b 0
 :dil_deger
 if defined DIL_DOSYA exit /b 0
@@ -463,6 +613,16 @@ echo Oyun açık. Oyunu kapatıp yeniden çalıştır.
 goto :son_hata
 :paket_yok
 echo Kurulacak paket bulunamadı: TR_ klasörlerinin içinde liste.txt yok (zip eksik açılmış olabilir). Hiçbir şey değişmedi.
+goto :son_hata
+:kayit_kilitli
+echo.
+echo KURULMADI: TR_yedek\_kurulu klasöründeki kayıt silinemedi (başka bir program tutuyor ya da yazma izni yok). Hiçbir dosya değişmedi.
+echo Biraz bekleyip yeniden çalıştır; olmazsa Kur.bat'ı yönetici olarak çalıştır.
+goto :son_hata
+:paket_eksik
+echo.
+echo KURULMADI: %PAKET_EKSIK% paketinin dosyalarından eksik ya da yarım olan var, hiçbir dosya değişmedi. Zip dosyasını oyunun klasörüne yeniden çıkar.
+echo Aynı dosya yine kaybolursa virüs programın siliyor olabilir: karantinasına bak. Öbür TR paketlerini %PAKET_EKSIK% olmadan kurmak için onun klasörünü sil.
 goto :son_hata
 :uymuyor
 echo.

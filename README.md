@@ -1,23 +1,25 @@
-# BioShock: Legacy Sürümü — Türkçe altyazı ve Türkçe dublaj
+# BioShock Remastered (Legacy Sürümü) Türkçe yama: altyazı ve dublaj
 
-Steam'deki **BioShock: Legacy Sürümü** (İngilizce Steam'de *BioShock: Legacy Edition*, oyunun klasörü `BioShock Remastered`)
-için Türkçe yama ve dublaj. BioShock'un 2007'deki eski sürümünde ve BioShock 2'de çalışmaz.
-**Steam sürümünde denedik.** Epic sürümü için destek 0.1.4 ile eklendi: [Epic sürümü](#epic-sürümü).
+Steam'deki **BioShock: Legacy Sürümü** (*BioShock: Legacy Edition*, *BioShock Remastered*) için Türkçe altyazı ve Türkçe dublaj.
+2007'deki eski BioShock'ta ve BioShock 2'de çalışmaz.
+
+- **Çeviri, dublaj ve mod yapay zekâ ile yapılmıştır.**
+- **Deneme yayını.** Steam'de oyunun başını oynadık, seste ve altyazıda bir sorun görmedik; ilerideki bölümleri oyunda henüz açmadık.
 
 YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
-## Hangi dosyayı indireyim?
+## İndir
 
 [Son yayın: 0.1.10 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.10) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
-| Ne istiyorsun | Dosya | Steam'de seçilecek dil |
-|---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.10.zip` | 한국어 (Korece) |
-| Türkçe dublaj ve Türkçe altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.10.zip` | Italiano |
-| Dublaj ve altyazı + geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.10.zip` | Italiano |
+| Ne istiyorsun | Dosya | İndirme | Steam'de seçilecek dil |
+|---|---|---|---|
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.10.zip` | 104 MB | 한국어 (Korece) |
+| Türkçe dublaj ve altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.10.zip` | 1,91 GB | Italiano |
+| Dublaj, altyazı ve geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.10.zip` | 1,91 GB | Italiano |
 
-Batisfer konuşması, düşmanların ve bölüm içindeki kişilerin sözleri, açılış dahil 18 video da artık Türkçe. Yönetmen yorumu videoları İngilizce sesli, Türkçe altyazılı. Oyunun fragmanı İngilizce; Türkçesi olmayan sesler oyundaki asıl hâliyle çalar.
+Zip açılınca altyazı 0,4 GB, dublaj 2,2 GB yer tutar; `Kur.bat` yedek için bir o kadar daha ister.
 
 ## Kurulum
 
@@ -28,108 +30,74 @@ Batisfer konuşması, düşmanların ve bölüm içindeki kişilerin sözleri, a
 
 2. **Dosyaları kopyala:** oyun kapalıyken zip'i aç. `TR_Altyazi` ya da `TR_Dublaj` klasörünün içindeki `dosyalar` klasöründe
    duran `ContentBaked` klasörünü oyunun klasörüne kopyala. Windows sorunca "Hedefteki dosyaları değiştir"i seç.
+   Modlu dosyada `TR_Mod\dosyalar` içindeki `Build` klasörünü de aynı yere kopyala.
 
 3. **Dili seç:** Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Dil: yukarıdaki tablodaki dil.
 
    ![Steam dil seçimi: Korece = Türkçe altyazı, Italiano = Türkçe dublaj ve Türkçe altyazı](resimler/steam_dil_secimi.png)
 
-**Ya da kurulum yardımcısıyla:** zip'teki `TR_` klasörlerini olduğu gibi oyunun klasörüne koy, içlerinden birindeki `Kur.bat`'ı
-çalıştır, sonra 3. adımdaki gibi dili seç.
+**Ya da kurulum yardımcısıyla:** zip'ten çıkan `TR_` klasörlerini `Build` ve `ContentBaked` klasörlerinin yanına koy, içlerinden
+birindeki `Kur.bat`'ı çalıştır, sonra dili seç. Oyun sürümünü denetler, asıl dosyaları `TR_yedek` klasörüne alır; `Kaldir.bat` geri
+koyar. İkisi de düz yazıdır, çalıştırmadan önce Not Defteri ile okuyabilirsin.
 
-```
-BioShock Remastered\
-   Build\
-   ContentBaked\
-   TR_Dublaj\       <- zip'ten (hangi dosyayı indirdiysen onun klasörleri)
-   TR_yedek\        <- Kur.bat açar: oyunun asıl dosyaları, silme
-```
+**Güncelleme:** yeni zip'le aynı adımları yinele, eskisini kaldırman gerekmez. Steam oyunu günceller ya da dosya bütünlüğünü
+doğrularsa yama silinebilir; yeniden kur.
 
-`TR_` klasörleri `Build` ve `ContentBaked` ile **yan yana** durmalı. Windows'un "Tümünü ayıkla"sı zip'in adıyla fazladan bir klasör açar;
-öyleyse `TR_` klasörlerini onun içinden çıkarıp oyunun klasörüne taşı.
+## Neler Türkçe
 
-`Kur.bat` oyun sürümünü denetler, asıl dosyaları `TR_yedek` klasörüne alır; `Kaldir.bat` hepsini geri koyar. İkisi de düz
-yazıdır, çalıştırmadan önce Not Defteri ile açıp okuyabilirsin.
+- Altyazılar ve menüler
+- 2.606 ses: altyazılı 714 konuşmanın 687'si, düşmanların ve bölüm içindeki kişilerin sözleri, duyurular
+- 18 video: açılış, plazmid tanıtımları, oyun sonları, Ekstralar menüsündeki iki tanıtım
 
-Dublajla altyazısız oynamak istersen oyunun ayarlarında **"Konuşma altyazıları"**nı kapat.
+Başlıca İngilizce kalanlar: oyunun fragmanı, yönetmen yorumu videolarının sesi (dublajlı dosyalarda Türkçe altyazılı), iki klasik
+şarkı, yalnız isim söylenen birkaç söz. Birkaç uzun sahnede altyazı sesten biraz önce ya da sonra değişebilir.
 
-## Epic sürümü
+## Sorun çıkarsa
 
-0.1.4 ile eklendi. Bir katkıcı kendi Epic kurulumunda çalıştığını bildirdi; biz Epic'te deneyemedik. Denersen sonucu
-[Issue #2](https://github.com/akintolgaa/bioshock-1-tr/issues/2)'ye yaz.
+| Belirti | Ne yap |
+|---|---|
+| Oyun İngilizce açılıyor | Steam'de dil değişmemiş: 3. adım. |
+| Oyun İtalyanca ya da Korece açılıyor | Dosyalar yerine konmamış: 2. adımı yinele. |
+| Altyazı yok (ya da istemiyorsun) | Oyunun ayarlarında "Konuşma altyazıları"nı aç ya da kapat. |
+| `Kur.bat`: "yanlış yerde" | `TR_` klasörü `Build` ve `ContentBaked` ile yan yana durmalı. |
+| `Kur.bat`: "UYMUYOR" | Steam'de dosya bütünlüğünü doğrula, `Kur.bat`'ı yeniden çalıştır. |
+| `Kur.bat`: "yazma izni yok" | Diskte yer varsa `Kur.bat`'a sağ tıkla, "Yönetici olarak çalıştır". |
 
-- **`Kur.bat` ile kur.** Epic'te oyun `Build\FinalEpic` klasöründen çalışır; yardımcı bunu tanır ve dosyaları doğru yere koyar.
-- **Modlu dosyayı kurarsan** oyun, Epic uygulamasının dili değişmeden Türkçe açılır.
-- **Modsuz kurarsan** Epic uygulamasının dilini değiştirmen gerekir: Ayarlar > Dil > Italiano (dublaj) ya da 한국어 (yalnız
-  altyazı). Bütün Epic uygulaması o dile geçer.
-
-Ayrıntı: [`gelistirici/EPIC.md`](gelistirici/EPIC.md).
-
-## Geri bildirim modu (isteğe bağlı)
-
-Modlu dosyada gelir. Oyun içinden sorunlu repliği ya da altyazıyı işaretleyip bize bildirmeni sağlar; oynamak için gerekmez.
-
-- **Üç konum:** Esc menüsünde, listenin üstündeki anahtarla seçilir. Mod oyunun diline göre açılır: Italiano'da Dublaj,
-  Korecede Altyazı.
-
-  | Konum | Ne değerlendirilir |
-  |---|---|
-  | Dublaj | Türkçe ses ve altyazı |
-  | Altyazı | Yalnız Türkçe altyazı (ses İngilizce çalarken) |
-  | Kapalı | Mod kapanır: hiçbir şey göstermez, kaydetmez, göndermez |
-
-  Yalnız altyazıyı değerlendirmek için: modlu dosyayı kur, `Yalniz_Altyazi` dosyasındaki `TR_Altyazi` klasörünü de oyunun
-  klasörüne koyup `Kur.bat`'ı yeniden çalıştır, Steam'de 한국어 (Korece) seç.
-
-- Oyun akarken **Tab**: o an çalan repliği "sorunlu" işaretler; replik, konuşmalı video ya da haritaya gömülü konuşma henüz Türkçe değilse "dublajı eksik" diye işaretler (3 saniye içinde yeniden basarsan geri alır). Söz içermeyen sesler (çığlık, öksürük, boğulma) işaretlenmez. Duraklatılan ya da araya kısa ses giren konuşmalar bitene dek takip edilir.
-
-  ![Tab ile işaretlenen replik: altyazının üstünde "Sorunlu olarak işaretlendi" bildirimi](resimler/mod_tab_isaret.png)
-
-- **Esc** menüsünde sağ üstte son 8 replik görünür: ▶ Türkçesini, EN İngilizcesini çalar (`[eksik]` Türkçe olmayanlar için); not yazıp "Gönder"e basabilirsin.
-- **Esc** menüsünde dublaj elemanları görünür ama erişmek için tekrar **Tab** tuşuna basman gerekir. **Esc** ile tekrar oyun arayüzüne erişime dönersin.
-
-  ![Esc menüsünde sağ üstte modun listesi: son dinlenen replikler, ▶ ve EN düğmeleri, işaret, Ayrıntılı panel ve Gönder](resimler/mod_esc_menusu.png)
-
-- **Ayrıntılı panel:** Esc listesinin altındaki düğmeyle ya da bir repliğin yazısına basınca açılır.
-  - "Duyduğun replikler" sekmesi: oyunda duyduğun replikler.
-  - "Bütün replikler" sekmesi: oyunun bütün replikleri, aramalı. Dikkat: henüz duymadıklarını da gösterir, sürprizi bozabilir.
-  - Her replikte Türkçe ve İngilizce metin, ▶ / EN ile dinleme, "Sorunlu" (Türkçe olmayanlarda "Dublajı eksik" ve "Altyazı") kartı, sorunun türü (dublaj mı metin mi),
-    yanlış okunan kelimeye basıp işaretleme ve açıklama alanı.
-  - "Hepsini gönder" beklemeden gönderir.
-  - En altta, satırın başındaki "Kullanıcı:" kutusuna istersen bir ad yazabilirsin; bildirimin kimden geldiğini biliriz. Boş kalabilir.
-
-  ![Ayrıntılı panel: solda duyulan replikler, sağda seçili repliğin Türkçe ve İngilizce metni, Sorunlu, Dublaj sorunlu / Metin sorunlu ve not alanı](resimler/mod_ayrintili_panel.png)
-
-- Gönderilen: hangi replik, işaretin (`"dublajı eksik"` dahil), notun, işaretlediğin zaman ve rastgele bir oyuncu numarası; "Kullanıcı:" kutusuna
-  bir ad yazdıysan o da. Hesap ya da bilgisayar bilgisi gönderilmez. Kaynak kodu: [`gelistirici/mod/`](gelistirici/mod/).
-
-**Elle kurulum:** dublajı kurduktan sonra `TR_Mod\dosyalar` klasörünün içindeki `Build` klasörünü de oyunun klasörüne kopyala.
-Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
+Uyumlu oyun sürümü **v1.0.29852** (oyunda "Game version"). Çözülmezse [Issue aç](https://github.com/akintolgaa/bioshock-1-tr/issues):
+oyun sürümünü, hangi dosyayı nasıl kurduğunu ve ne gördüğünü yaz.
 
 ## Kaldırma
 
-- Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü Dosyalar > **"Oyun dosyalarının bütünlüğünü doğrula"**.
-  Steam asıl dosyaları geri getirir. Sonra dili eski hâline al.
-- Modu kurduysan `Build\Final\DINPUT8.dll` ve `Build\Final\TurkceDublaj_GeriBildirim.ini` dosyalarını da sil
-  (Epic'te klasör `Build\FinalEpic`).
-- `Kur.bat` ile kurduysan `Kaldir.bat` hepsini kaldırır.
+`Kur.bat` ile kurduysan `Kaldir.bat`'ı çalıştır. Elle kurduysan: Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü
+Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula"; modu da kurduysan `Build\Final` klasöründeki `DINPUT8.dll` ve
+`TurkceDublaj_GeriBildirim.ini` dosyalarını sil. Sonra Steam'de dili eski hâline al.
 
-## Uyumluluk
+## Epic sürümü
 
-| Oyun sürümü (oyunda "Game version") | Steam yapı numarası | Uyumlu yayın |
-|---|---|---|
-| v1.0.29852 | 27327739 | 0.1.10 (deneme) |
+Bir katkıcı kendi Epic kurulumunda çalıştığını bildirdi; biz deneyemedik. `Kur.bat` ile kur. Modlu dosyada oyun kendiliğinden Türkçe
+açılır; modsuz dosyalarda Epic uygulamasının dilini Italiano ya da 한국어 yapman gerekir. Denersen sonucu
+[Issue #2](https://github.com/akintolgaa/bioshock-1-tr/issues/2)'ye yaz. Ayrıntı: [`gelistirici/EPIC.md`](gelistirici/EPIC.md).
+
+## Geri bildirim modu (isteğe bağlı)
+
+Oynamak için gerekmez; kötü okunan ya da yanlış çevrilen yeri oyunun içinden bize bildirmeni sağlar. **Tab** o an çalan repliği
+"sorunlu" diye işaretler, Türkçe değilse "dublajı eksik" diye. **Esc** menüsünde son replikleri dinleyip not yazabilirsin.
+
+İşaretlerin 10 dakika sonra kendiliğinden bize gider. "Gönder"e basarsan hemen gider, oyunda çalıp işaretlemediğin replikler de yalnız
+"çalındı" diye eklenir. Hesap ya da bilgisayar bilgisi gönderilmez. Göndermek istemezsen Esc menüsündeki anahtarı **Kapalı** yap.
+
+Resimli anlatım ve gönderilenlerin tam listesi: [`GERI_BILDIRIM_MODU.md`](GERI_BILDIRIM_MODU.md). Kaynak kodu:
+[`gelistirici/mod/`](gelistirici/mod/).
 
 ## Güvenlik
 
-- Program içeren tek dosya modun `DINPUT8.dll`'idir. Zip'ten başka bir **.exe ya da .dll** çıkıyorsa o dosya bizim değildir.
-- Başka yerden "hazır kurulum" diye dağıtılan dosyalar bizim değildir; dosyaların bağlantıları yalnız bu sayfadadır.
+Zip'lerdeki tek program modun `DINPUT8.dll`'idir. Başka bir **.exe ya da .dll** çıkıyorsa o dosya bizim değildir. Dosyaların
+bağlantıları yalnız bu sayfadadır; SHA-256 özetleri yayın notunda yazar.
 
 ## Geliştiriciler ve yapay zekâ asistanları için
 
-Yamanın nasıl çalıştığı, Epic sürümüyle ilgili bilinenler, kurulum betikleri ve geri bildirim modunun kaynak kodu
-[`gelistirici/`](gelistirici/) klasöründe. Yapay zekâ asistanları önce [`AGENTS.md`](AGENTS.md)'yi okur. Sorun bildirmek için
-**Issue**, düzeltme göndermek için **Pull Request** aç. Depoya doğrudan `git push` yapılamaz: depoyu çatalla (Fork),
-değişikliği kendi çatalına gönder, oradan Pull Request aç. Adım adım anlatım [`AGENTS.md`](AGENTS.md)'de.
+Yamanın nasıl çalıştığı, kurulum betikleri ve modun kaynağı [`gelistirici/`](gelistirici/) klasöründe. Sorun için **Issue**, düzeltme için
+**Pull Request** aç; önce [`AGENTS.md`](AGENTS.md)'yi oku.
 
 ## Lisans
 

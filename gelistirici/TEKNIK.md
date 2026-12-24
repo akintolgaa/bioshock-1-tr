@@ -72,15 +72,19 @@ TR_Dublaj\
 |---|---|
 | `#bilgi` | ekranda gösterilen ad |
 | `#surum` | paket sürümü |
+| `#adet` | paketteki dosya sayısı |
+| `#ozet` | paketin içerik özeti: aynı numarayla yeniden yayınlanan paketi `Kur.bat` bundan tanır |
 | `#oyun` | uyumlu oyun sürümü |
 | `#ortak` | altyazı ile dublajın ortak dosya kuşağı: aynı kuşak = ortak dosyalar birebir aynı, birlikte kurulabilir |
 | `#gerekir <klasör> <en düşük sürüm>` | ör. mod, dublajı gerektirir |
 | `#gerekli <yol>` | yuvanın oyunda bulunması gereken dil dosyası; yoksa oyun o dilde açılmaz, `Kur.bat` kurmaz |
+| `#son` | listenin son satırı; yoksa liste yarım sayılır, `Kur.bat` hiçbir şeye dokunmadan durur |
 
 `Kur.bat` (`kurulum/Kur.bat`):
 - Oyunun klasöründe bulduğu bütün `TR_*` klasörlerini sırayla denetler ve kurar.
 - Asılları `TR_yedek\`e aynı göreli yolla alır. Oyunda olmayan, yamayla eklenen dosyaları `.TR_eklendi` işaretiyle kaydeder.
 - Kurulum kaydı `TR_yedek\_kurulu\<Paket>.txt`'ye, dil ayarı yedekleri `_dil\` ve `_dil_kullanici\` klasörlerine gider.
+- Modun ayar dosyası oyuncunundur: yeni sürüm kurulurken yalnız `paket=` satırı yenilenir.
 - `Kaldir.bat` hepsini geri koyar.
 
 ## Geri bildirim modu (`mod/`)

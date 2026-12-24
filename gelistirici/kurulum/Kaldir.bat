@@ -18,9 +18,19 @@ if not exist "%YEDEK%\" goto :yedek_yok
 "%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq BioshockHD.exe" /NH 2>nul | "%SystemRoot%\System32\find.exe" /I "BioshockHD.exe" >nul
 if not errorlevel 1 goto :oyun_acik
 set "HATA=0"
-dir /s /b /a-d "%YEDEK%" > "%GECICI%" 2>nul
+rem Kur.bat yedek alırken kapatıldıysa yarım kopyası kalmıştır: önce o silinir, dolu diskte yer açılır
+for %%N in (TR_Altyazi TR_Dublaj TR_Mod) do if exist "%KOK%\%%N\_yedek_dosyasi.tmp" del /f /q "%KOK%\%%N\_yedek_dosyasi.tmp"
 rem liste yazılamadıysa (disk dolu, yazma engeli) hiçbir dosya geri konmaz: yedek SİLİNMEDEN durulur
+type nul 2>nul > "%GECICI%" || goto :liste_yok
+dir /s /b /a-d "%YEDEK%" > "%GECICI%" 2>nul
 if not exist "%GECICI%" goto :liste_yok
+rem liste tam mı: satır sayısı yedekteki dosya sayısıyla aynı olmalı; eksik listeyle geri konmayan asıllar aşağıda silinirdi
+set "LISTE_SAY="
+set "YEDEK_SAY="
+for /f "usebackq" %%C in (`type "%GECICI%" ^| "%SystemRoot%\System32\find.exe" /c /v ""`) do set "LISTE_SAY=%%C"
+for /f "usebackq" %%C in (`dir /s /b /a-d "%YEDEK%" 2^>nul ^| "%SystemRoot%\System32\find.exe" /c /v ""`) do set "YEDEK_SAY=%%C"
+if not defined LISTE_SAY goto :liste_yok
+if not "%LISTE_SAY%"=="%YEDEK_SAY%" goto :liste_yok
 for %%Z in ("%GECICI%") do if %%~zZ EQU 0 goto :liste_yok
 for /f "usebackq delims=" %%F in ("%GECICI%") do call :geri "%%F"
 del /f /q "%GECICI%" >nul 2>nul
@@ -34,12 +44,18 @@ goto :son
 rem yedekteki bir dosya: asıl dosyaysa geri koy, "biz ekledik" işaretiyse oyundaki dosyayı sil, kurulu kaydını atla
 set "TAM=%~1"
 call set "R=%%TAM:%YEDEK%\=%%"
+rem listenin son satırı kesilmişse (dolu disk) yedek klasörünün yolu bile bitmemiş ya da bir klasörü gösteriyor olabilir: klasörde copy hata vermez,
+rem geri konmayan asıl silinirdi. Soru "\*" ile: ağ sürücüsünde "dosya\" sıradan dosya için de "var" döner
+if /i "%R%"=="%TAM%" goto :g_hata
 if /i "%R:~0,8%"=="_kurulu\" exit /b 0
+if exist "%TAM%\*" goto :g_hata
 rem oyunun kullanıcı ayarı yedeği (_dil_kullanici\): oyun klasörünün dışındaki yerine geri konur
 if /i "%R:~0,15%"=="_dil_kullanici\" goto :g_kullanici
 rem dil ayarı yedeği (_dil\): asıl dil ayarı dosyası yerine geri konur
 if /i "%R:~0,5%"=="_dil\" set "R=%R:~5%"
 if /i "%R:~-11%"==".TR_eklendi" goto :g_ekli
+rem modun ayar dosyası oyunun aslı olamaz: eski "yine de kur" onu asıl diye yedeklemişse de geri konmaz, silinir
+if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" goto :g_sil
 copy /y /b "%TAM%" "%KOK%\%R%" >nul
 if errorlevel 1 goto :g_hata
 exit /b 0
@@ -53,11 +69,12 @@ if errorlevel 1 goto :g_hata
 exit /b 0
 :g_ekli
 set "R=%R:~0,-11%"
+:g_sil
 if exist "%KOK%\%R%" del /f /q "%KOK%\%R%"
 if exist "%KOK%\%R%" goto :g_hata
 exit /b 0
 :g_hata
-echo   YAPILAMADI: %R%
+echo   YAPILAMADI: "%R%"
 set "HATA=1"
 exit /b 0
 
