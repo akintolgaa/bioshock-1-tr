@@ -1,12 +1,12 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.9**'dur; yayın 0.1.9'daki DLL
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.10**'dur; yayın 0.1.10'daki DLL
 ile aynı sürüm.
 
 **Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada bizim kullandığımız sürüme
 özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir;
-her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.9: 13 koşunun 13'ü).
+her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.10: 13 koşunun 13'ü).
 
 Kısaca ne yapar:
 
@@ -17,7 +17,7 @@ Kısaca ne yapar:
   gitmesin). Makine koduna yama yapmaz.
 - Pencereyi [Dear ImGui](https://github.com/ocornut/imgui) ile çizer.
 - Oyunda: **Tab** o an çalan (ya da son 5 sn içinde biten) repliği "sorunlu" işaretler (3 sn içinde yeniden basınca geri alır).
-  Uzun bir kayıt çalarken 1,5 saniyeden daha önce bitmiş kısa bir söz kaydın yerine geçmez.
+  Uzun bir kayıt çalarken 1,5 saniyeden daha önce bitmiş kısa bir söz kaydın yerine geçmez. Oyunun yarıda kestiği kayıt da, ondan sonra söylenen sözün yerine geçmez.
   Oyunda Türkçesi olmayan (İngilizce çalan) replik, konuşmalı video ya da harita sesi "dublajı eksik" diye işaretlenir; içinde söz olmayan ses (çığlık, öksürük, boğulma) atlanır. **Esc** menüsünde sağda son dinlenen
   Türkçe replikler görünür (Türkçesini / İngilizcesini çal, iyi/sorunlu, Gönder); Tab ile fare listeye geçer. "Ayrıntılı panel"de
   sorun etiketi, yanlış okunan kelime ve açıklama eklenebilir; alt satırın başındaki "Kullanıcı:" kutusuna isteyen bir ad yazar.
@@ -92,7 +92,7 @@ Veri klasöründeki dosyalar:
 
 | Dosya | Ne |
 |---|---|
-| `satirlar.tsv` | Replik listesi (yalnız okunur). `S` replik, `V` o repliğin sürümü, `H` haritaya gömülü sesin özeti, `N` içinde söz olmayan ses |
+| `satirlar.tsv` | Replik listesi (yalnız okunur). `S` replik (8. alanı `1` ise oyunda altyazısı yoktur, metin yalnız sesin dökümüdür: Altyazı konumunda değerlendirilmez), `V` o repliğin sürümü, `H` haritaya gömülü sesin özeti, `N` içinde söz olmayan ses |
 | `kararlar.tsv` | Oyuncunun işaretleri ve notları (yalnız sonuna eklenir; aynı replik için son satır geçerli) |
 | `gonderildi.txt` | `kararlar.tsv`'nin ne kadarının gönderildiği (bayt). Önce `gonderildi.tmp`'ye yazılır, sonra yerine taşınır |
 | `kip.txt` | Esc menüsündeki anahtarla seçilen kip ve o anki oyun dili (`altyazi<TAB>koreana`); oyunun dili değişirse yok sayılır |
@@ -129,7 +129,7 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
   ```
   oyun<TAB>bs1
   oyuncu<TAB>r + 16 onaltılık hane (rastgele, bir kez üretilir)
-  mod<TAB>0.9
+  mod<TAB>0.10
   paket<TAB><ayar dosyasındaki paket>
   ad<TAB><"Kullanıcı:" kutusundaki ad>        (yalnız yazıldıysa; boşsa bu satır hiç yoktur)
   ---

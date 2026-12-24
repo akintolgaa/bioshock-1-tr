@@ -436,18 +436,26 @@ echo KURULMADI: "%BEN%" klasörü yanlış yerde. Hiçbir dosya değişmedi.
 echo.
 echo   Şu an burada:   "%KOK%\%BEN%"
 set "UST="
-for %%I in ("%KOK%\..") do if exist "%%~fI\ContentBaked\pc\" set "UST=%%~fI"
-if not defined UST for %%I in ("%KOK%\..\..") do if exist "%%~fI\ContentBaked\pc\" set "UST=%%~fI"
+for %%I in ("%KOK%\..") do set "ADAY=%%~fI"
+call :oyun_mu
+for %%I in ("%KOK%\..\..") do set "ADAY=%%~fI"
+if not defined UST call :oyun_mu
 if defined UST goto :yanlis_ust
 echo   Olması gereken: oyunun ana klasörü, "Build" ve "ContentBaked" klasörlerinin yanı.
 echo.
 echo Zip'in içinden çalıştırdıysan önce zip'i çıkar. Zip'ten çıkan TR_ klasörlerinin hepsini oyunun ana klasörüne taşı,
 echo sonra oradaki "%BEN%" klasöründen Kur.bat'ı çalıştır.
 goto :son_hata
+:oyun_mu
+rem ContentBaked\pc yetmez: paketin kendi dosyalar klasöründe ve BioShock 2 de de var; oyunun exe dosyası da aranır
+if not exist "%ADAY%\ContentBaked\pc\" exit /b 0
+if exist "%ADAY%\Build\Final\BioshockHD.exe" set "UST=%ADAY%"
+if exist "%ADAY%\Build\FinalEpic\BioshockHD.exe" set "UST=%ADAY%"
+exit /b 0
 :yanlis_ust
 echo   Olması gereken: "%UST%\%BEN%"
 echo.
-echo Fazladan bir klasörün içinde kalmış. Buradaki TR_ klasörlerinin hepsini "%UST%" içine taşı
+echo Klasör oyunun ana klasöründe değil. Buradaki TR_ klasörlerinin hepsini "%UST%" içine taşı
 echo (aynı adlı klasör varsa üstüne yaz), sonra oradaki "%BEN%" klasöründen Kur.bat'ı çalıştır.
 goto :son_hata
 :oyun_acik
