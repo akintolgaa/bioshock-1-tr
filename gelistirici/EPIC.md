@@ -1,10 +1,11 @@
 # Epic sürümü: durum, bilinenler, açık kalanlar
 
-**Durum (0.1.4'ten beri aynı, son yayın 0.1.10):** `Kur.bat` Epic kurulumunu tanır ve dosyaları doğru klasöre koyar. Geri bildirim modu kuruluyken oyun,
+**Durum (son yayın 0.1.11):** `Kur.bat` Epic kurulumunu tanır ve dosyaları doğru klasöre koyar. Geri bildirim modu kuruluyken oyun,
 Epic uygulamasının dili değişmeden Türkçe açılır. Bulgular ve düzeltme bir katkıcıdan geldi (Issue #2, Pull Request #1).
 
-**Bizim derlememiz Epic'te denenmedi:** elimizde Epic kurulumu yok. Katkıcı kendi derlemesiyle kendi kurulumunda denedi.
-Epic'te son yayını (0.1.10) denersen sonucu Issue #2'ye yaz ("Açık kalanlar" 1. madde).
+Elimizde Epic kurulumu yok. **Bir katkıcı yayındaki 0.1.10'u** (mod dahil) kendi Epic kurulumunda yaklaşık bir saat oynadı: menü, video,
+dublaj ve mod sorunsuz. İlerideki haritalar ve 0.1.11 Epic'te henüz denenmedi.
+Epic'te son yayını (0.1.11) denersen sonucu Issue #2'ye yaz ("Açık kalanlar" 1. madde).
 
 Önce `../AGENTS.md`'deki kurallara bak: değiştirmeden önce sor, kişisel bilgiyi ve jetonları sil, oyun dosyası paylaşma.
 
@@ -15,7 +16,7 @@ Epic'te son yayını (0.1.10) denersen sonucu Issue #2'ye yaz ("Açık kalanlar"
 | Oyunun çalıştığı klasör | `Build\FinalEpic\BioshockHD.exe`. Temiz kurulumda `Build\Final` klasörü yok |
 | Sürüm dosyası | `Build\FinalEpic\Version.ini`: `Config=FinalEpic`, `ChangeNumber=29846` (Steam: 29852) |
 | Exe | 26483480 bayt, SHA-256 `E82A5085B0A553973C763F3716EC4CBF3B2CADA9D908CEDA577D3752C093A3AB` |
-| İçerik dosyaları | Yamanın değiştirdiği 76 asıl dosyanın boyu Steam v1.0.29852 ile aynı (76/76) |
+| İçerik dosyaları | Akış, video ve arayüz dosyalarının boyu Steam v1.0.29852 ile aynı. 19 `*_ita.bsm` harita dosyasının boyu farklı (nedeni bilinmiyor); 0.1.10 ve öncesinde `Kur.bat` bunlara "UYMUYOR" der |
 | Dil seçimi | Oyun komut satırında soldan **ilk** `-epiclocale=` değerini okur. Bulursa `-language=` atlanır; bulamazsa `-language=` aranır |
 | Kabul edilen değerler | İtalyanca: `ITA`, `IT`, `IT-IT`. Korece: `KOR`, `KO`, `KO-KR`, `KO_KR` |
 | Epic uygulaması | Oyunu `-epiclocale=<uygulamanın dili>` ile başlatır (ör. `tr`). Sonradan eklenen `-epiclocale=it` bu yüzden okunmaz |
@@ -32,6 +33,8 @@ videosundan itibaren anlaşılır; o bölüm İtalyanca duyuluyorsa dosyalar yer
   - Paketteki `Build\Final\…` yolları `Build\FinalEpic\…` olur; yedekler de aynı yola alınır. `Kaldir.bat` yedek ağacından
     çalıştığı için aynı yere geri koyar.
   - Yapı numarası farkı (29846) için uyarı vermez; her dosya yine tek tek boy denetiminden geçer.
+  - 0.1.11'den beri 19 haritanın Epic'teki boyunu da tanır (`liste.txt` içindeki `#epic ad|boy` satırları) ve asıllarını yedekler. Haritaların
+    yerine Steam dosyalarından yapılmış Türkçe haritalar konur.
 - **Geri bildirim modu:** Epic'te (`EOSSDK-Win32-Shipping.dll` yüklü ya da oyunun klasöründe `.egstore` var) `GetCommandLineA`
   çağrısını kancalar ve `-epiclocale=` değerlerini değiştirir; hiç yoksa sona ekler.
   - `TR_Dublaj` kuruluysa `it`, yalnız `TR_Altyazi` kuruluysa `ko`.
@@ -41,7 +44,7 @@ videosundan itibaren anlaşılır; o bölüm İtalyanca duyuluyorsa dosyalar yer
 
 ## Açık kalanlar
 
-1. **Son yayının (0.1.10) Epic'te denenmesi.** Modlu dosyayı `Kur.bat` ile kur, oyunu Epic'ten aç. Bize gereken:
+1. **Son yayının (0.1.11) Epic'te denenmesi.** Özellikle `Kur.bat`'ın artık "UYMUYOR" demediği ve ilerideki haritalar. Modlu dosyayı `Kur.bat` ile kur, oyunu Epic'ten aç. Bize gereken:
    - `Kur.bat`'ın çıktısı (kişisel yolları `<OYUN>` diye yaz),
    - `<OYUN>\Build\FinalEpic\TurkceDublaj_GeriBildirim\gunluk.txt` dosyasının ilk 40 satırı. Beklenen satır:
      `epic dil yonlendirmesi: it (GetCommandLineA=1)`.

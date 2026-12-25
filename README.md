@@ -10,14 +10,14 @@ YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
 ## İndir
 
-[Son yayın: 0.1.10 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.10) sayfasındaki üç dosyadan
+[Son yayın: 0.1.11 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.11) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | İndirme | Steam'de seçilecek dil |
 |---|---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.10.zip` | 104 MB | 한국어 (Korece) |
-| Türkçe dublaj ve altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.10.zip` | 1,91 GB | Italiano |
-| Dublaj, altyazı ve geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.10.zip` | 1,91 GB | Italiano |
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.11.zip` | 104 MB | 한국어 (Korece) |
+| Türkçe dublaj ve altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.11.zip` | 1,91 GB | Italiano |
+| Dublaj, altyazı ve geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.11.zip` | 1,91 GB | Italiano |
 
 Zip açılınca altyazı 0,4 GB, dublaj 2,2 GB yer tutar; `Kur.bat` yedek için bir o kadar daha ister.
 
@@ -30,7 +30,8 @@ Zip açılınca altyazı 0,4 GB, dublaj 2,2 GB yer tutar; `Kur.bat` yedek için 
 
 2. **Dosyaları kopyala:** oyun kapalıyken zip'i aç. `TR_Altyazi` ya da `TR_Dublaj` klasörünün içindeki `dosyalar` klasöründe
    duran `ContentBaked` klasörünü oyunun klasörüne kopyala. Windows sorunca "Hedefteki dosyaları değiştir"i seç.
-   Modlu dosyada `TR_Mod\dosyalar` içindeki `Build` klasörünü de aynı yere kopyala.
+   Modlu dosyada `TR_Mod\dosyalar` içindeki `Build` klasörünü de aynı yere kopyala. `Build\Final` klasöründe başka bir modun
+   `DINPUT8.dll`'i varsa bunu yapma, üstüne yazarsın.
 
 3. **Dili seç:** Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Dil: yukarıdaki tablodaki dil.
 
@@ -40,7 +41,8 @@ Zip açılınca altyazı 0,4 GB, dublaj 2,2 GB yer tutar; `Kur.bat` yedek için 
 birindeki `Kur.bat`'ı çalıştır, sonra dili seç. Oyun sürümünü denetler, asıl dosyaları `TR_yedek` klasörüne alır; `Kaldir.bat` geri
 koyar. İkisi de düz yazıdır, çalıştırmadan önce Not Defteri ile okuyabilirsin.
 
-**Güncelleme:** yeni zip'le aynı adımları yinele, eskisini kaldırman gerekmez. Steam oyunu günceller ya da dosya bütünlüğünü
+**Güncelleme:** yeni zip'le aynı adımları yinele, eskisini kaldırman gerekmez. Modun ayar dosyasını değiştirdiysen `Kur.bat` ile
+güncelle, ayarını korur; elle kopyalarsan sıfırlanır. Steam oyunu günceller ya da dosya bütünlüğünü
 doğrularsa yama silinebilir; yeniden kur.
 
 ## Neler Türkçe
@@ -77,9 +79,8 @@ Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula"; modu da kurduysan `
 Biz deneyemedik; bir katkıcı 0.1.10'u kendi Epic kurulumunda yaklaşık bir saat sorunsuz oynadı. `Kur.bat` ile kur. Modlu dosyada oyun
 kendiliğinden Türkçe açılır; modsuz dosyalarda Epic uygulamasının dilini Italiano ya da 한국어 yapman gerekir.
 
-**0.1.10'da `Kur.bat`, adı `_ita.bsm` ile biten 19 harita dosyası için "UYMUYOR" der.** Epic'te bu dosyaların boyu Steam'dekinden farklı, sorun
-değil: "Yine de kurulsun mu?" sorusuna **E** de. Asıl dosyaların yedeklenir, `Kaldir.bat` onları geri koyar. Listede başka bir dosya da
-varsa **H** de ve bize yaz.
+Epic'te 19 harita dosyasının boyu Steam'dekinden farklıdır; 0.1.11'den beri `Kur.bat` onları tanır ve sormadan yedekler. Yine de "UYMUYOR"
+derse **H** de ve çıkan listeyi bize yaz.
 
 Denersen sonucu [Issue #2](https://github.com/akintolgaa/bioshock-1-tr/issues/2)'ye yaz. Ayrıntı: [`gelistirici/EPIC.md`](gelistirici/EPIC.md).
 

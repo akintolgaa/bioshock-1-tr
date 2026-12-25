@@ -209,7 +209,7 @@ set "PMAX=%1"
 if not defined O exit /b 0
 if not defined OYUN_SURUM goto :sk_paketler
 if "%O%"=="%OYUN_SURUM%" goto :sk_paketler
-rem Epic yapısının numarası Steam'inkinden başka, dosyaları aynı: numara uyarısı verilmez, dosyalar aşağıda tek tek denetlenir
+rem Epic yapısının numarası Steam'inkinden başka: numara uyarısı verilmez, dosyalar aşağıda tek tek denetlenir
 if defined EPIC_KUR goto :sk_paketler
 echo UYARI: %1 oyunun %O% sürümü için yapılmış; senin oyunun %OYUN_SURUM%. Oyununa uyan paketi depodan indir.
 set "UYARI=1"
@@ -265,7 +265,8 @@ if exist "%Y%.TR_eklendi" exit /b 0
 call :boy "%H%"
 if "%~4"=="ekle" goto :d_ekle
 if not exist "%H%" goto :d_yok
-if "%BOY%"=="%~2" exit /b 0
+call :beklenen "%~1" "%~2" "%~3"
+if "%BOY%"=="%BEKLENEN%" exit /b 0
 if "%BOY%"=="%~3" goto :d_yedeksiz
 echo UYMUYOR [%P%]: %~1 - oyundaki boy %BOY%, beklenen %~2
 set "HATA=1"
@@ -289,6 +290,16 @@ exit /b 0
 :d_paket_eksik
 echo PAKETTE EKSİK YA DA YARIM [%P%]: %~1
 set "PAKET_EKSIK=%P%"
+exit /b 0
+
+:beklenen
+rem oyundaki asıl dosyanın boyu: listedeki (%2). Epic'te haritaların aslı Steam'inkinden başka boyda: oyundaki dosya listenin "#epic ad|boy"
+rem satırındaki boydaysa asıl odur (BOY önce ölçülmüş olmalı). Liste type ile okutulur: findstr Windows'un diline uymayan harfli klasörde açamıyor.
+set "BEKLENEN=%~2"
+if not defined EPIC_KUR exit /b 0
+if "%BOY%"=="%~2" exit /b 0
+if "%BOY%"=="%~3" exit /b 0
+type "%KOK%\%P%\liste.txt" 2>nul | findstr /x /l /i /c:"#epic %~nx1|%BOY%" >nul && set "BEKLENEN=%BOY%"
 exit /b 0
 
 :sahipsiz_geri_al
@@ -364,15 +375,18 @@ set "Y=%YEDEK%\%HY%"
 for %%Z in ("%Y%") do if not exist "%%~dpZ" mkdir "%%~dpZ"
 call :boy "%H%"
 if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" goto :k_ayar
+call :beklenen "%~1" "%~2" "%~3"
 rem boyu aslıyla aynı olan dosyanın yerinde olup olmadığı boyundan anlaşılmaz: o hep yeniden konur
 if defined KURULU if not defined KESKI_ZORLA if not "%~2"=="%~3" if "%BOY%"=="%~3" goto :k_atla
-if exist "%Y%" if "%BOY%"=="%~2" if not "%~2"=="%~3" goto :k_yedek_tazele
+if exist "%Y%" if "%BOY%"=="%BEKLENEN%" if not "%BEKLENEN%"=="%~3" goto :k_yedek_tazele
 if exist "%Y%" goto :k_koy
 rem "biz ekledik" işareti var ama oyunda asıl boyda dosya duruyor: zorla kurulumda eksik olan aslı Steam doğrulaması geri getirmiş → yedeklenir
-if exist "%Y%.TR_eklendi" if not "%~2"=="%~3" if "%BOY%"=="%~2" goto :k_asil_geldi
+if exist "%Y%.TR_eklendi" if not "%BEKLENEN%"=="%~3" if "%BOY%"=="%BEKLENEN%" goto :k_asil_geldi
 if exist "%Y%.TR_eklendi" goto :k_koy
 if "%~4"=="ekle" goto :k_ekle
-if "%BOY%"=="%~2" goto :k_yedekle
+if "%BOY%"=="%BEKLENEN%" goto :k_yedekle
+rem zorla değilken bilinmeyen boy: 1. tur bu dosyayı tanımıştı, bu turda tanınmadı (liste o an okunamadı) → yedeksiz üstüne yazılmaz
+if not defined ZORLA if exist "%H%" if not "%BOY%"=="%~3" goto :k_yedekle
 if not defined ZORLA goto :k_koy
 if not exist "%H%" goto :k_isaretle
 if "%BOY%"=="%~3" goto :k_yedeksiz
@@ -415,7 +429,7 @@ set "SIMDI=%BOY%"
 call :boy "%Y%"
 set "YEDEK_BOY=%BOY%"
 set "BOY=%SIMDI%"
-if "%YEDEK_BOY%"=="%~2" goto :k_koy
+if "%YEDEK_BOY%"=="%BEKLENEN%" goto :k_koy
 goto :k_yedekle
 :k_isaretle
 rem oyunda olmayan dosya: "biz ekledik" işareti → Kaldir.bat siler
