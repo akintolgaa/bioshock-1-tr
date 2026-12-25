@@ -41,9 +41,9 @@ Zip açılınca altyazı 0,4 GB, dublaj 2,2 GB yer tutar; `Kur.bat` yedek için 
 birindeki `Kur.bat`'ı çalıştır, sonra dili seç. Oyun sürümünü denetler, asıl dosyaları `TR_yedek` klasörüne alır; `Kaldir.bat` geri
 koyar. İkisi de düz yazıdır, çalıştırmadan önce Not Defteri ile okuyabilirsin.
 
-**Güncelleme:** yeni zip'le aynı adımları yinele, eskisini kaldırman gerekmez. Modun ayar dosyasını değiştirdiysen `Kur.bat` ile
-güncelle, ayarını korur; elle kopyalarsan sıfırlanır. Steam oyunu günceller ya da dosya bütünlüğünü
-doğrularsa yama silinebilir; yeniden kur.
+**Güncelleme:** yeni zip'le ilk kurulumdaki yolu yinele (elle ya da `Kur.bat`), eskisini kaldırman gerekmez. `Kur.bat` modun ayar
+dosyasında yaptığın değişikliği korur; elle kopyalarsan sıfırlanır. Elle kurmuşken `Kur.bat`'a geçeceksen önce
+[Kaldırma](#kaldırma) bölümündeki elle adımları yap. Steam oyunu günceller ya da dosya bütünlüğünü doğrularsa yama silinebilir; yeniden kur.
 
 ## Neler Türkçe
 
@@ -72,7 +72,7 @@ oyun sürümünü, hangi dosyayı nasıl kurduğunu ve ne gördüğünü yaz.
 
 `Kur.bat` ile kurduysan `Kaldir.bat`'ı çalıştır. Elle kurduysan: Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü
 Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula"; modu da kurduysan `Build\Final` klasöründeki `DINPUT8.dll` ve
-`TurkceDublaj_GeriBildirim.ini` dosyalarını sil. Sonra Steam'de dili eski hâline al.
+`TurkceDublaj_GeriBildirim.ini` dosyalarını, `TurkceDublaj_GeriBildirim` klasörünü sil. Sonra Steam'de dili eski hâline al.
 
 ## Epic sürümü
 
