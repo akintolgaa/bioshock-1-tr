@@ -42,8 +42,10 @@ birindeki `Kur.bat`'ı çalıştır, sonra dili seç. Oyun sürümünü denetler
 koyar. İkisi de düz yazıdır, çalıştırmadan önce Not Defteri ile okuyabilirsin.
 
 **Güncelleme:** yeni zip'le ilk kurulumdaki yolu yinele (elle ya da `Kur.bat`), eskisini kaldırman gerekmez. `Kur.bat` modun ayar
-dosyasında yaptığın değişikliği korur; elle kopyalarsan sıfırlanır. Elle kurmuşken `Kur.bat`'a geçeceksen önce
-[Kaldırma](#kaldırma) bölümündeki elle adımları yap. Steam oyunu günceller ya da dosya bütünlüğünü doğrularsa yama silinebilir; yeniden kur.
+dosyasında yaptığın değişikliği korur; elle kopyalarsan sıfırlanır. Elle kurmuşken `Kur.bat`'a geçeceksen önce Steam'de dosya
+bütünlüğünü doğrula; modu da kurduysan `Build\Final\DINPUT8.dll` ile `Build\Final\TurkceDublaj_GeriBildirim\satirlar.tsv`
+dosyalarını sil (klasörün kalanı işaretlerin ve notlarındır, dursun). Steam oyunu günceller ya da dosya bütünlüğünü doğrularsa
+yama silinebilir; yeniden kur.
 
 ## Neler Türkçe
 

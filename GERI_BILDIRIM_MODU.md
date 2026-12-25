@@ -65,6 +65,7 @@ Hiçbir şey gönderilmesin istersen anahtarı **Kapalı** yap ya da modsuz dosy
 
 - Kurmak için önce dublajı ya da altyazıyı kur, sonra `TR_Mod\dosyalar` klasörünün içindeki `Build` klasörünü oyunun klasörüne kopyala.
   Oyunda başka bir modun `DINPUT8.dll`'i varsa üstüne yazma.
-- Kaldırmak için `Build\Final\DINPUT8.dll` ve `Build\Final\TurkceDublaj_GeriBildirim.ini` dosyalarını sil. `Kur.bat` ile kurduysan
-  `Kaldir.bat` bunu da yapar.
+- Kaldırmak için `Build\Final\DINPUT8.dll` ve `Build\Final\TurkceDublaj_GeriBildirim.ini` dosyalarını, `Build\Final` içindeki
+  `TurkceDublaj_GeriBildirim` klasörünü sil. `Kur.bat` ile kurduysan `Kaldir.bat` modu kaldırır; işaretlerin ve notların bu klasörde
+  kalır, istemezsen klasörü elle sil.
 - Epic'te klasör `Build\FinalEpic`'tir; orada `Kur.bat` kullan.
