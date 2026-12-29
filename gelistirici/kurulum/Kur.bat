@@ -268,13 +268,17 @@ if not exist "%H%" goto :d_yok
 call :beklenen "%~1" "%~2" "%~3"
 if "%BOY%"=="%BEKLENEN%" exit /b 0
 if "%BOY%"=="%~3" goto :d_yedeksiz
-echo UYMUYOR [%P%]: %~1 - oyundaki boy %BOY%, beklenen %~2
+rem Epic'te iki boy denendi (:beklenen): ikisi de yazılır, yoksa Epic oyuncusunun bildirdiği satır Steam boyunu tek ölçü sanıyordu
+if defined EPIC_KUR for /f "usebackq tokens=2 delims=|" %%E in (`type "%KOK%\%P%\liste.txt" 2^>nul ^| findstr /b /l /i /c:"#epic %~nx1|"`) do set "BEKLENEN=%~2 (Epic'te %%E)"
+echo UYMUYOR [%P%]: %~1 - oyundaki boy %BOY%, beklenen %BEKLENEN%
 set "HATA=1"
 exit /b 0
 :d_ekle
 if not exist "%H%" exit /b 0
 rem modun ayar dosyası adından bizimdir; oyuncu değiştirmiş, yedek klasörü silinmiş olabilir
 if /i "%~nx1"=="TurkceDublaj_GeriBildirim.ini" exit /b 0
+rem modun veri klasöründeki dosyamız (satirlar.tsv) klasörünün adından bizimdir: elle kurulmuş başka sürümünkinin boyu başka olur (12-27)
+for %%Z in ("%~dp1.") do if /i "%%~nxZ"=="TurkceDublaj_GeriBildirim" exit /b 0
 rem boyu bizimkiyle aynı: bizim dosyamız (elle kopyalanmış ya da yedek klasörü silinmiş), kurarken işareti konur
 if "%BOY%"=="%~3" exit /b 0
 echo OYUNDA BAŞKA BİR DOSYA VAR [%P%]: %~1 - bizim değil, üstüne yazılmaz
@@ -395,6 +399,7 @@ goto :k_yedekle
 if not exist "%H%" goto :k_isaretle
 rem boyu bizimkiyle aynı, işareti yok: bizim dosyamız; işaretlenmezse Kaldir.bat onu oyunda bırakırdı
 if "%BOY%"=="%~3" goto :k_isaretle
+for %%Z in ("%~dp1.") do if /i "%%~nxZ"=="TurkceDublaj_GeriBildirim" goto :k_isaretle
 if not defined ZORLA goto :k_koy
 rem zorla: oyunda bizim olmayan bir dosya var (ör. başka bir modun DLL'i) → asıl gibi yedeklenir, Kaldir.bat geri koyar
 :k_asil_geldi

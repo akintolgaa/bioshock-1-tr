@@ -10,14 +10,14 @@ YouTube: **Tolga Akın** — https://www.youtube.com/@akintolgaa
 
 ## İndir
 
-[Son yayın: 0.1.11 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.11) sayfasındaki üç dosyadan
+[Son yayın: 0.1.12 (deneme)](https://github.com/akintolgaa/bioshock-1-tr/releases/tag/v0.1.12) sayfasındaki üç dosyadan
 **yalnız birini** indir; her biri kendi içinde tamdır.
 
 | Ne istiyorsun | Dosya | İndirme | Steam'de seçilecek dil |
 |---|---|---|---|
-| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.11.zip` | 104 MB | 한국어 (Korece) |
-| Türkçe dublaj ve altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.11.zip` | 1,91 GB | Italiano |
-| Dublaj, altyazı ve geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.11.zip` | 1,91 GB | Italiano |
+| Türkçe altyazı, İngilizce ses | `BioShock_1_Legacy_TR_Yalniz_Altyazi_0.1.12.zip` | 104 MB | 한국어 (Korece) |
+| Türkçe dublaj ve altyazı | `BioShock_1_Legacy_TR_Dublaj_ve_Altyazi_0.1.12.zip` | 1,91 GB | Italiano |
+| Dublaj, altyazı ve geri bildirim modu | `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_0.1.12.zip` | 1,91 GB | Italiano |
 
 Zip açılınca altyazı 0,4 GB, dublaj 2,2 GB yer tutar; `Kur.bat` yedek için bir o kadar daha ister.
 
@@ -72,7 +72,8 @@ oyun sürümünü, hangi dosyayı nasıl kurduğunu ve ne gördüğünü yaz.
 
 ## Kaldırma
 
-`Kur.bat` ile kurduysan `Kaldir.bat`'ı çalıştır. Elle kurduysan: Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü
+`Kur.bat` ile kurduysan `Kaldir.bat`'ı çalıştır. Modla koyduğun işaretlerin durduğu `Build\Final\TurkceDublaj_GeriBildirim`
+klasörünü bırakır; istemezsen elle sil. Elle kurduysan: Steam > BioShock: Legacy Sürümü > sağ tık > Özellikler > Yüklü
 Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula"; modu da kurduysan `Build\Final` klasöründeki `DINPUT8.dll` ve
 `TurkceDublaj_GeriBildirim.ini` dosyalarını, `TurkceDublaj_GeriBildirim` klasörünü sil. Sonra Steam'de dili eski hâline al.
 

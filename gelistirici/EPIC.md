@@ -1,11 +1,11 @@
 # Epic sürümü: durum, bilinenler, açık kalanlar
 
-**Durum (son yayın 0.1.11):** `Kur.bat` Epic kurulumunu tanır ve dosyaları doğru klasöre koyar. Geri bildirim modu kuruluyken oyun,
+**Durum (son yayın 0.1.12):** `Kur.bat` Epic kurulumunu tanır ve dosyaları doğru klasöre koyar. Geri bildirim modu kuruluyken oyun,
 Epic uygulamasının dili değişmeden Türkçe açılır. Bulgular ve düzeltme bir katkıcıdan geldi (Issue #2, Pull Request #1).
 
 Elimizde Epic kurulumu yok. **Bir katkıcı yayındaki 0.1.10'u** (mod dahil) kendi Epic kurulumunda yaklaşık bir saat oynadı: menü, video,
-dublaj ve mod sorunsuz. İlerideki haritalar ve 0.1.11 Epic'te henüz denenmedi.
-Epic'te son yayını (0.1.11) denersen sonucu Issue #2'ye yaz ("Açık kalanlar" 1. madde).
+dublaj ve mod sorunsuz. İlerideki haritalar, 0.1.11 ve 0.1.12 Epic'te henüz denenmedi.
+Epic'te son yayını (0.1.12) denersen sonucu Issue #2'ye yaz ("Açık kalanlar" 1. madde).
 
 Önce `../AGENTS.md`'deki kurallara bak: değiştirmeden önce sor, kişisel bilgiyi ve jetonları sil, oyun dosyası paylaşma.
 
@@ -44,7 +44,7 @@ videosundan itibaren anlaşılır; o bölüm İtalyanca duyuluyorsa dosyalar yer
 
 ## Açık kalanlar
 
-1. **Son yayının (0.1.11) Epic'te denenmesi.** Özellikle `Kur.bat`'ın artık "UYMUYOR" demediği ve ilerideki haritalar. Modlu dosyayı `Kur.bat` ile kur, oyunu Epic'ten aç. Bize gereken:
+1. **Son yayının (0.1.12) Epic'te denenmesi.** Özellikle `Kur.bat`'ın artık "UYMUYOR" demediği ve ilerideki haritalar. Modlu dosyayı `Kur.bat` ile kur, oyunu Epic'ten aç. Bize gereken:
    - `Kur.bat`'ın çıktısı (kişisel yolları `<OYUN>` diye yaz),
    - `<OYUN>\Build\FinalEpic\TurkceDublaj_GeriBildirim\gunluk.txt` dosyasının ilk 40 satırı. Beklenen satır:
      `epic dil yonlendirmesi: it (GetCommandLineA=1)`.

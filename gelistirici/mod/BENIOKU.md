@@ -1,12 +1,12 @@
 # Geri bildirim modu — kaynak kodu
 
 Yayınlardaki `BioShock_1_Legacy_TR_Dublaj_Altyazi_Mod_*.zip` içindeki `DINPUT8.dll`'in kaynağı. Mod isteğe bağlıdır: oyunda
-sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.11**'dir; yayın 0.1.11'deki DLL
+sorunlu Türkçe repliği işaretleyip bize göndermeyi sağlar; dublajla oynamak için gerekmez. Buradaki kaynak mod sürümü **0.12**'dir; yayın 0.1.12'deki DLL
 ile aynı sürüm.
 
 **Yayındaki DLL ile bu kaynağın ilişkisi:** yayındaki DLL, bizim iç kaynak dosyamızdan derlenir; o dosyada bizim kullandığımız sürüme
 özgü parçalar da vardır ve derleme bayrağıyla dışarıda kalır. Buradaki dosya aynı kodun o parçalar ve iç notlar çıkarılmış hâlidir;
-her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.11: 19 koşunun 19'u).
+her yayında bir betikle yeniden üretilir. İkisi aynı otomatik sınamalardan geçer (0.12: 19 koşunun 19'u).
 
 Kısaca ne yapar:
 
@@ -133,7 +133,7 @@ Yalnız `gonder=` adresi varsa. Mod başka hiçbir yere bağlanmaz.
   ```
   oyun<TAB>bs1
   oyuncu<TAB>r + 16 onaltılık hane (rastgele, bir kez üretilir)
-  mod<TAB>0.11
+  mod<TAB>0.12
   paket<TAB><ayar dosyasındaki paket>
   ad<TAB><"Kullanıcı:" kutusundaki ad>        (yalnız yazıldıysa; boşsa bu satır hiç yoktur)
   ---

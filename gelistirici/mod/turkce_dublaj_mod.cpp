@@ -46,7 +46,7 @@
 #include "imgui_impl_dx11.h"
 
 static const wchar_t* INI_ADI = L"TurkceDublaj_GeriBildirim.ini";
-static const char* MOD_SURUM = "0.11";               // raporla gider (hangi mod sürümü gönderdi)
+static const char* MOD_SURUM = "0.12";               // raporla gider (hangi mod sürümü gönderdi)
 static const char* OYUN = "bs1";                    // raporla gider (sunucu oyunları ayırır; BS2 derlemesinde değişecek)
 static const char* STEAM_NO = "409710";             // oyunun Steam numarası: dil appmanifest_<no>.acf'den okunur (BS2 derlemesinde değişecek)
 
@@ -852,7 +852,7 @@ static LRESULT CALLBACK k_wp(HWND w, UINT m, WPARAM a, LPARAM l) {
             return 0; }
         case WM_KEYDOWN: case WM_SYSKEYDOWN:
             if (m == WM_SYSKEYDOWN && a == VK_F4) break;                 // Alt+F4 oyuna
-            olay(3, 0, 0, (int)a, true); return 0;                       // harfi oyunun TranslateMessage'i WM_CHAR olarak üretir
+            if (!(l & 0x40000000)) olay(3, 0, 0, (int)a, true); return 0;   // yineleme iletisi alınmaz (ImGui kendisi yineler; geç kalanı yeni basış sayılıyordu); harfi oyunun TranslateMessage'i WM_CHAR olarak üretir
         case WM_KEYUP: case WM_SYSKEYUP: olay(3, 0, 0, (int)a, false); return 0;
         case WM_MOUSEMOVE: case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK:
         case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_XBUTTONDOWN: case WM_XBUTTONUP: return 0;
@@ -880,7 +880,7 @@ static void ileti_suz(MSG* m, bool unicode) {
             case WM_KEYDOWN: case WM_SYSKEYDOWN:
                 if (i == WM_SYSKEYDOWN && m->wParam == VK_F4) return;         // Alt+F4 oyuna
                 if (g_menu_fare && m->wParam == VK_ESCAPE && !(m->lParam & 0x40000000)) InterlockedExchange(&g_menu_fare_birak, 1);   // Esc oyuna GİTMEZ (menüsü kapanmasın), fare geri verilir
-                TranslateMessage(m); olay(3, 0, 0, (int)m->wParam, true); m->message = WM_NULL; return;
+                TranslateMessage(m); if (!(m->lParam & 0x40000000)) olay(3, 0, 0, (int)m->wParam, true); m->message = WM_NULL; return;   // yineleme: k_wp'deki gibi alınmaz
             case WM_KEYUP: case WM_SYSKEYUP: olay(3, 0, 0, (int)m->wParam, false); m->message = WM_NULL; return;
             case WM_CHAR: case WM_SYSCHAR: {
                 wchar_t h = (wchar_t)m->wParam;
@@ -995,15 +995,21 @@ static std::string birlestir(const std::set<std::string>& k) {
 }
 // ETİKET / KELİME = SORUNLU: sunucu yalnız isaret / isaret_geri / calindi kayıtlarının sonuncusunu sayar. "calindi"
 // gönderilmiş repliğe yalnız etiket konunca oyuncu × görüyor, sunucuda "calindi" kalıyordu → etiket ya da kelime
-// konunca işaret de yazılır, işaret kalkınca onlar da kalkar.
-static bool rapor_kaydet(const std::string& ses, int surum, const Rapor& r) {     // her tıklama anında kaydedilir; dönüş: yazıldı mı
-    if (!r.isaret && r.sorunlu() && !karar_yaz(ses, "isaret", surum)) return false;      // yazılamadıysa etiket de yazılmaz (işaretsiz etiket kalmasın)
+// konunca işaret de yazılır, işaret kalkınca onlar da kalkar. Etiketle KENDİLİĞİNDEN gelen işaret, son etiket / kelime
+// geri alınınca da kendiliğinden kalkar. Oyuncunun kendi bastığı × kalır. Yalnız bu oturum bilinir: yeniden açılınca
+// işaret durur.
+static std::set<std::string> g_oto_isaret;          // anahtar(ses, sürüm) · yalnız çizim iş parçacığı
+static bool rapor_kaydet(const std::string& ses, int surum, const Rapor r) {     // her tıklama anında kaydedilir; r: KOPYA (karar_yaz g_rapor'u değiştirir); dönüş: yazıldı mı
+    const std::string an = anahtar(ses, surum); const Rapor once = g_rapor[an];
+    if (!r.isaret && r.sorunlu()) { if (!karar_yaz(ses, "isaret", surum)) return false; g_oto_isaret.insert(an); }      // yazılamadıysa etiket de yazılmaz (işaretsiz etiket kalmasın)
     if (!karar_yaz(ses, "rapor", surum, birlestir(r.etiket), birlestir(r.kelime), r.notu, 0)) return false;
+    if (r.isaret && (!once.etiket.empty() || !once.kelime.empty()) && r.etiket.empty() && r.kelime.empty() && g_oto_isaret.count(an)) { if (!karar_yaz(ses, "isaret_geri", surum)) return false; g_oto_isaret.erase(an); }
     g_durum = "Kaydedildi"; return true;
 }
 static bool isaret_kaldir(const std::string& ses, int surum, const Rapor r) {     // r: KOPYA (karar_yaz g_rapor'u değiştirir); not kalır
     if (!r.etiket.empty() || !r.kelime.empty()) if (!karar_yaz(ses, "rapor", surum, "", "", r.notu, 0)) return false;
-    return karar_yaz(ses, "isaret_geri", surum);
+    if (!karar_yaz(ses, "isaret_geri", surum)) return false;
+    g_oto_isaret.erase(anahtar(ses, surum)); return true;        // bundan sonra konan × oyuncunun kendisinin (yazılamadıysa bilgi silinmez)
 }
 static bool not_yaz(NotAlani& n) {                  // dönüş: kaydedilmemiş not kalmadı
     Rapor r = g_rapor[anahtar(n.ses, n.surum)]; std::string y = n.y; for (char& c : y) if (c == '\t' || c == '\n' || c == '\r') c = ' ';
@@ -1143,7 +1149,7 @@ static void ayrinti(const Satir& s) {
     // ── toplulukta tek kart: oyunda duyduğu sürüm ──
     if (v) ses_karti(s, v, 1);
 }
-static void gonderim_satiri(); static void isim_satiri(); static bool alt_sigar(const char* yazi);   // aşağıda (6c)
+static void gonderim_satiri(); static void gonder_dugmesi(); static void isim_satiri(); static bool alt_sigar(const char* yazi);   // aşağıda (6c)
 static void ciz() {
     ImVec2 e = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos(ImVec2(e.x * 0.06f, e.y * 0.06f), ImGuiCond_Once); ImGui::SetNextWindowSize(ImVec2(e.x * 0.88f, e.y * 0.86f), ImGuiCond_Once);
@@ -1213,12 +1219,13 @@ static void ciz() {
         auto i = g_dizin.find(kucuk(g_secili));
         if (i != g_dizin.end()) ayrinti(g_satir[i->second]); else soluk("Soldan bir replik seç.");
         ImGui::EndChild();
-        isim_satiri();                              // alt satırın EN BAŞI: isim · durum · bekleyen · Hepsini gönder
+        isim_satiri();                              // alt satırın EN BAŞI: isim · Hepsini gönder · durum · bekleyen
+        gonder_dugmesi();                           // YAZILARDAN ÖNCE
         if (g_caliyor && (g_cal_banka ? (g_fsb_caliyor != 0 || GetTickCount64() - g_cal_an < 800) : GetTickCount64() < g_caliyor_bitis)) ImGui::TextColored(YESIL, "Çalıyor");
         else if (!g_durum.empty()) { size_t n = g_durum.size(); std::string d = g_durum; while (n > 8 && !alt_sigar(d.c_str())) d = kisalt(g_durum, n -= 4); soluk("%s", d.c_str()); }
         else if (alt_sigar("Kararlar hemen kaydedilir. Esc: oyunun menüsüne dön.")) soluk("Kararlar hemen kaydedilir. Esc: oyunun menüsüne dön.");
         else soluk("Esc: menüye dön");
-        gonderim_satiri();                          // adres varsa: bekleyen / gönderilen + "Hepsini gönder"
+        gonderim_satiri();                          // adres varsa: bekleyen / gönderilen
         ReleaseSRWLockShared(&g_vk);
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsAnyItemActive()) acik = false;   // Esc: panel kapanır, oyunun menüsüne dönülür
@@ -1275,8 +1282,19 @@ static ImGuiKey tus(int v) {
     }
     return ImGuiKey_None;
 }
+// BASILI KALAN TUŞ: paneli kapatan Esc'nin BIRAKILIŞI oyuna gider → ImGui Esc'yi basılı sanır, sonraki açılışta yazı
+// kutusu bunu "vazgeç" diye okuyup kendini kapatır. Alt+Tab'la giderken basılı kalan Backspace de notu siler (oyun
+// arkadayken çizim durur, odak kaybı buradan görülemez). Çare: basılı sanılan tuş klavyeye sorulur, basılı değilse
+// bırakılır.
+static volatile LONG g_sina_tus = 0;                // yalnız sınama (orada tuşa gerçekten basılmaz): 0 = sorma, 1 = klavyede basılı tuş yok
+static void takili_tuslari_birak(ImGuiIO& io) {
+    if (g_sina && !g_sina_tus) return;
+    for (int v : {VK_BACK, VK_DELETE, VK_LEFT, VK_RIGHT, VK_HOME, VK_END, VK_RETURN, VK_ESCAPE})
+        if (ImGui::IsKeyDown(tus(v)) && (g_sina || !(a_gaks(v) & 0x8000))) io.AddKeyEvent(tus(v), false);
+}
 static void girisi_ver() {                          // fare konumu/düğmesi doğrudan Windows'tan; tekerlek ve yazı k_wp kuyruğundan
     ImGuiIO& io = ImGui::GetIO(); RECT r{}; POINT p{}; GetClientRect(g_pencere, &r); a_gcp(&p); ScreenToClient(g_pencere, &p);
+    takili_tuslari_birak(io);                       // fareden önce: ImGui fare düğmesi değişen karede tuşu sonraki kareye bırakır
     if (g_sf.var) { io.AddMousePosEvent(g_sf.x, g_sf.y); io.AddMouseButtonEvent(0, g_sf.bas); }
     else if (!g_sina && r.right && r.bottom) {
         bool on = GetForegroundWindow() == g_pencere;
@@ -1380,7 +1398,8 @@ static void isaretle() {
     bool vardi = g_rapor[anahtar(ses, v)].isaret;
     bool geri = vardi && g_ib.ses == ses && !g_ib.kaldirildi && su - g_ib.an < 3000;
     b.ses = ses; b.metin = metin;
-    if (vardi && !geri) { b.baslik = "Zaten işaretli  (" + g_tus_adi + ": geri al)"; g_ib = b; return; }
+    if (vardi && !geri) { g_oto_isaret.erase(anahtar(ses, v));     // oyuncu Tab'la onayladı: × artık onun, etiket geri alınınca kalkmaz
+        b.baslik = "Zaten işaretli  (" + g_tus_adi + ": geri al)"; g_ib = b; return; }
     if (!(geri ? isaret_kaldir(ses, v, g_rapor[anahtar(ses, v)]) : karar_yaz(ses, "isaret", v))) { b.baslik = "KAYDEDİLEMEDİ"; g_ib = b; return; }
     b.kaldirildi = geri; b.baslik = geri ? "İşaret kaldırıldı" : std::string(alt ? "Altyazı sorunlu" : "Sorunlu") + " olarak işaretlendi  (" + g_tus_adi + ": geri al)";
     g_ib = b; gunluk("isaret%s: %s %s v%03d", geri ? " geri" : "", ses.c_str(), alt ? "altyazi" : "ses", v);
@@ -1541,8 +1560,8 @@ static void ad_adimi() {                            // yardımcı iş parçacı�
     HANDLE f = CreateFileW(y.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(f, ad.data(), (DWORD)ad.size(), &w, nullptr); CloseHandle(f); }
 }
-static bool alt_sigar(const char* yazi) {           // alt satırda durum yazısı + gönderim yazısı + düğme yan yana sığar mı (dar pencerede kısası yazılır)
-    return ImGui::GetContentRegionAvail().x > ImGui::CalcTextSize(yazi).x + ImGui::GetFontSize() * (g_adres.empty() ? 10 : 34);
+static bool alt_sigar(const char* yazi) {           // alt satırda (düğmeden sonra) durum yazısı + gönderim yazısı yan yana sığar mı (dar pencerede kısası yazılır)
+    return ImGui::GetContentRegionAvail().x > ImGui::CalcTextSize(yazi).x + ImGui::GetFontSize() * (g_adres.empty() ? 1 : 24);
 }
 static void isim_satiri() {                         // ayrıntılı panelin alt satırının en başı (adres varsa): isteğe bağlı isim
     if (g_adres.empty()) return;
@@ -1588,23 +1607,26 @@ static int calinanlari_yaz(const Duyulanlar& sesler, int* yarim = nullptr) {   /
     if (!g_adres.empty()) gonder_iste();
     return hata ? -1 : n;
 }
-static void gonderim_satiri() {                     // pencerenin en altı: "hepsini gönder" (+ adres varsa gönderim durumu)
+static void gonderim_satiri() {                     // pencerenin en altı, satırın sonu: gönderim durumu (adres varsa)
     LONG b = g_bekleyen, g = g_gonderilen; char y[200] = "";
     if (!g_adres.empty()) {
         if (g_gonder_hata) sprintf(y, "   |   Gönderilemedi (internet?), %ld satır sırada; sonra yeniden denenir.", b);
         else sprintf(y, "   |   Gönderilmeyi bekleyen: %ld  ·  bu oturumda gönderilen: %ld", b, g);
-        ImGui::SameLine(); float kalan = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Hepsini gönder").x - ImGui::GetFontSize() * 2;
+        ImGui::SameLine(); float kalan = ImGui::GetContentRegionAvail().x;
         if (ImGui::CalcTextSize(y).x > kalan) sprintf(y, g_gonder_hata ? "|  Gönderilemedi: %ld" : "|  Bekleyen: %ld", b);
         if (ImGui::CalcTextSize(y).x <= kalan) { ImGui::AlignTextToFramePadding(); ImGui::TextColored(g_gonder_hata ? SARI : SOLUK, "%s", y); }
     }
-    ImGui::SameLine();
-    bool bas = dugme("Hepsini gönder", "simdi_gonder"); if (g_sina) g_yer["simdi_gonder|sag"] = ImVec2(ImGui::GetItemRectMax().x, ImGui::GetWindowPos().x + ImGui::GetWindowSize().x);
+    if (g_sina) g_yer["simdi_gonder|sag"] = ImVec2(ImGui::GetItemRectMax().x, ImGui::GetWindowPos().x + ImGui::GetWindowSize().x);   // satırın sonu pencereye sığıyor mu
+}
+static void gonder_dugmesi() {                      // "Hepsini gönder": isimden hemen sonra, yeri yazılara göre değişmez
+    bool bas = dugme("Hepsini gönder", "simdi_gonder");
     if (bas) {                                      // ciz() g_vk'yı okuma kilidiyle tutuyor
         ULONGLONG su = GetTickCount64(); const bool notlar = notlari_yaz(); AcquireSRWLockShared(&g_ck); Duyulanlar hepsi;      // dublajda Türkçe çalmayan replik gitmez; altyazıda duyulan her replik
         for (auto& c : g_calan) { bool alt = altyazi_kipi(c.tr); if (alt || c.tr) hepsi.push_back({c.ses, alt, c.cogu_caldi(su)}); } ReleaseSRWLockShared(&g_ck);
         int n = calinanlari_yaz(hepsi); menu_sonucu_dusur();      // menüde bekleyen sonuç varsa düşer: özet artık bu basışın
         if (n >= 0 && notlar) { char d[140]; sprintf(d, "%d replik \"çalındı\" diye %s", n, g_adres.empty() ? "kaydedildi" : "eklendi"); g_durum = d; }      // yazılamadıysa g_durum hatayı söylüyor
     }
+    ImGui::SameLine(0, ImGui::GetFontSize());
 }
 
 // Oyunun Esc menüsü açıkken sağ üstte, pencere çerçevesi OLMADAN yarı saydam satırlar: SON 8 DİNLENEN replik. [✓|×] 
@@ -1829,7 +1851,8 @@ static void menu_katmani() {
             if (hap_dugme("menu_panel", "Ayrıntılı panel", w1, h, IM_COL32(30, 34, 42, g_menu_fare ? 225 : 140), IM_COL32(60, 68, 84, 240))) panel = true;
             ImGui::SameLine(0, ara * 2);
             if (hap_dugme("menu_gonder", "Gönder", w2, h, IM_COL32(40, 96, 160, g_menu_fare ? 230 : 140), IM_COL32(52, 128, 210, 245)) && k) {
-                g_gonder_yarim = 0; int n = calinanlari_yaz(gorunen, &g_gonder_yarim); char d[140]; if (gorunen.empty()) g_gonder_yarim = -1;
+                g_gonder_yarim = 0; int n = -1; char d[140]; if (notlari_yaz()) n = calinanlari_yaz(gorunen, &g_gonder_yarim); else if (!g_adres.empty()) gonder_iste(); // panelden yazılamadan kalan not önce yazılır; yazılamıyorsa "calindi" da yazılmaz ama önceden kayıtlılar gider
+                if (gorunen.empty()) g_gonder_yarim = -1;
                 // Artık hüküm geçişin SONUCUNDAN verilir (yukarıda).
                 g_gonder_no = 0;
                 if (n < 0) { strcpy(d, "KAYDEDİLEMEDİ: kararlar.tsv yazılamıyor"); g_menu_bilgi_tur = 9; }
@@ -2024,7 +2047,7 @@ static void kare(IDXGISwapChain* s) {
     io.DeltaTime = std::max(0.0001f, std::min(0.5f, (float)(n.QuadPart - g_son.QuadPart) / g_frek.QuadPart)); g_son = n;
     io.DisplaySize = ImVec2((float)g_en, (float)g_boy); io.MouseDrawCursor = BIZDE;   // fare bizdeyken imleci biz çizeriz
     if (BIZDE) girisi_ver();
-    else io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);   // menü yokken fare bizde değil
+    else { io.AddMousePosEvent(-FLT_MAX, -FLT_MAX); io.AddMouseButtonEvent(0, false); }   // menü yokken fare bizde değil (basılıyken geri verilen düğme sonradan tıklanmış sayılmasın)
     ImGui_ImplDX11_NewFrame(); ImGui::NewFrame(); if (g_sina) g_yer.clear();   // sınama: yalnız bu karede çizilen öğeler bulunsun
     if (g_acik) ciz(); else { rozet(); isaret_ciz(); if (g_menu) menu_katmani(); }
     ImGui::Render();
@@ -2138,6 +2161,7 @@ extern "C" int WINAPI YoneticiSina_v(int is, float x, float y, int bas) {
     if (is == 11) return g_gonderilen;
     if (is == 13) { g_menu_sina = bas != 0; return 1; }   // oyunun menüsü açıkmış gibi yap
     if (is == 14) return g_acik;
+    if (is == 44) { InterlockedExchange(&g_sina_tus, bas); return bas; }                               // klavyede basılı tuş yok (takılı tuş sınaması)
     if (is == 15) return g_dur_adet;
     if (is == 16) { InterlockedExchange(&g_isaret_iste, 0); menu_fare(bas != 0); return g_menu_fare; }   // menüde fareyi al / ver (çizim iş parçacığı dışında: yalnız sınama)
     if (is == 17) return g_menu_fare;
